@@ -20,18 +20,63 @@
       <header class="menubar">
         <span class="menubar-title">Asistan önizleme</span>
         <span class="menubar-right">
-          <span id="mb-pomo" class="mb-pomo" hidden></span>
-          <span id="mb-state" class="mb-state"></span>
+          <!-- Mac'te: MenuBarExtra ikonu. Tıklayınca açılır menü. -->
+          <button class="mb-button" id="mb-button" aria-haspopup="menu" aria-expanded="false" title="Menü (Mac'teki menü çubuğu ikonunun taslağı)">
+            <span id="mb-pomo" class="mb-pomo" hidden></span>
+            <span id="mb-state" class="mb-state"></span>
+          </button>
           <span id="mb-clock" class="mb-clock"></span>
         </span>
       </header>
+
+      <!-- Menü çubuğu açılır menüsü: Mac'teki MenuBarExtra içeriğinin taslağı -->
+      <div class="menu" id="menu" role="menu" hidden>
+        <div class="menu-head">
+          <div class="menu-state" id="menu-state"></div>
+          <div class="menu-timer"><span id="menu-phase"></span> · <span class="mono" id="menu-time"></span></div>
+        </div>
+        <div class="menu-buttons">
+          <button id="menu-start"></button>
+          <button id="menu-pause"></button>
+          <button id="menu-stop"></button>
+        </div>
+        <hr>
+        <button class="menu-item" role="menuitemradio" data-mode="stopwatch"><span class="check"></span>Kronometre</button>
+        <button class="menu-item" role="menuitemradio" data-mode="pomodoro"><span class="check"></span>Pomodoro</button>
+        <hr>
+        <button class="menu-item" role="menuitem" id="menu-notes"><span class="check"></span>Not defteri<kbd class="shortcut">⇧⌘N</kbd></button>
+        <button class="menu-item" role="menuitem" id="menu-exams"><span class="check"></span>Sınavlar…</button>
+        <hr>
+        <button class="menu-item" role="menuitemcheckbox" id="menu-lock"><span class="check"></span>Karakteri kilitle</button>
+        <button class="menu-item" role="menuitemcheckbox" id="menu-login"><span class="check"></span>Mac açılınca başlat</button>
+        <hr>
+        <button class="menu-item" role="menuitem" id="menu-quit"><span class="check"></span>Çık</button>
+      </div>
+
+      <!-- Sınavlar penceresi: Mac'te menüden açılan küçük pencere -->
+      <div class="window" id="exams-window" role="dialog" aria-labelledby="exams-title" hidden>
+        <div class="window-bar">
+          <button class="traffic close" id="exams-close" aria-label="Kapat"></button>
+          <span class="traffic"></span><span class="traffic"></span>
+          <strong id="exams-title">Sınavlar</strong>
+        </div>
+        <div class="window-body">
+          <ul class="exam-list" id="exam-list"></ul>
+          <p class="muted exam-empty" id="exam-empty">Henüz sınav yok. 30 gün içindeki en yakın sınavı karakter günde bir kez hatırlatır.</p>
+          <form class="exam-form" id="exam-form">
+            <input id="exam-name" type="text" placeholder="Ders adı (ör. Farmakoloji)" required>
+            <input id="exam-date" type="date" required>
+            <button type="submit">Ekle</button>
+          </form>
+        </div>
+      </div>
 
       <div class="toast" id="toast" role="status" aria-live="polite">
         <strong id="toast-title"></strong>
         <span id="toast-body"></span>
       </div>
 
-      <div class="pet" id="pet" title="Tıkla: not defteri · Sürükle: taşı">
+      <div class="pet" id="pet" title="Tıkla: not defteri · Çift tıkla: dürt · Sürükle: taşı">
         <div class="bubble" id="bubble" role="status" aria-live="polite"></div>
         <canvas id="pet-canvas" aria-label="Karakter"></canvas>
       </div>
@@ -45,7 +90,7 @@
         <ul class="notes-list" id="notes-list"></ul>
       </div>
 
-      <p class="desktop-hint">Karaktere tıkla ya da <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> → not defteri</p>
+      <p class="desktop-hint">Tıkla ya da <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> → not defteri · Çift tıkla → dürt · Menü çubuğundaki duruma tıkla → menü</p>
     </section>
 
     <aside class="sidebar">
@@ -135,13 +180,8 @@
 
       <section class="panel">
         <h2>Sınavlar</h2>
-        <ul class="exam-list" id="exam-list"></ul>
-        <p class="muted exam-empty" id="exam-empty">Henüz sınav yok. 30 gün içindeki en yakın sınavı karakter günde bir kez hatırlatır.</p>
-        <form class="exam-form" id="exam-form">
-          <input id="exam-name" type="text" placeholder="Ders adı (ör. Farmakoloji)" required>
-          <input id="exam-date" type="date" required>
-          <button type="submit">Ekle</button>
-        </form>
+        <p class="muted exam-empty" id="exam-next">—</p>
+        <div class="btn-row"><button id="open-exams">Sınavlar penceresini aç</button></div>
       </section>
 
       <section class="panel">

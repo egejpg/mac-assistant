@@ -178,6 +178,55 @@ button.primary:hover { background: #3d7af0; }
 .heatmap i.today { outline: 1px solid rgba(255, 255, 255, 0.6); outline-offset: 1px; }
 #heat-summary { margin: 0; font-size: 12px; }
 
+/* ---------- Menü çubuğu açılır menüsü (Mac: MenuBarExtra) ---------- */
+.mb-button {
+  display: inline-flex; gap: 10px; align-items: center;
+  padding: 2px 8px; border: 0; border-radius: 5px; background: transparent; font-size: 13px; cursor: default;
+}
+.mb-button:hover, .mb-button[aria-expanded="true"] { background: rgba(255, 255, 255, 0.16); }
+.menu {
+  position: absolute; top: 30px; right: 60px; width: 260px; z-index: 8;
+  padding: 6px; border-radius: 10px;
+  background: rgba(38, 41, 50, 0.92); backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+  display: flex; flex-direction: column; font-size: 13px;
+}
+.menu[hidden] { display: none; }
+.menu hr { border: 0; border-top: 1px solid rgba(255, 255, 255, 0.1); margin: 5px 6px; }
+.menu-head { padding: 6px 8px 4px; }
+.menu-state { font-weight: 600; }
+.menu-timer { color: var(--muted); margin-top: 2px; }
+.menu-buttons { display: flex; gap: 6px; padding: 6px 8px; }
+.menu-buttons button { flex: 1; padding: 4px 6px; font-size: 12px; }
+.menu-item {
+  display: flex; align-items: center; gap: 4px; width: 100%;
+  padding: 4px 8px; border: 0; border-radius: 5px; background: transparent; text-align: left; font-size: 13px; cursor: default;
+}
+.menu-item:hover:not(:disabled) { background: var(--accent); color: #fff; }
+.menu-item .check { width: 16px; flex: none; }
+.menu-item.checked .check::before { content: "✓"; }
+.menu-item .shortcut { margin-left: auto; background: none; border: 0; color: var(--muted); font-size: 12px; }
+.menu-item:hover .shortcut { color: inherit; }
+
+/* ---------- Küçük pencere (Mac: Sınavlar penceresi) ---------- */
+.window {
+  position: absolute; top: 90px; left: 50%; transform: translateX(-50%); width: 340px; z-index: 7;
+  border-radius: 12px; overflow: hidden;
+  background: rgba(32, 35, 43, 0.96); backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+.window[hidden] { display: none; }
+.window-bar {
+  display: flex; align-items: center; gap: 8px; padding: 9px 12px;
+  background: rgba(255, 255, 255, 0.04); border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.window-bar strong { flex: 1; text-align: center; margin-right: 52px; font-size: 13px; }
+.traffic { width: 12px; height: 12px; border-radius: 50%; background: #4a4f5a; border: 0; padding: 0; }
+.traffic.close { background: #ff5f57; cursor: pointer; }
+.window-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+
 .exam-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .exam-list li { display: flex; align-items: center; gap: 8px; }
 .exam-list .exam-name { flex: 1; }

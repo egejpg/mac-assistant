@@ -8,7 +8,7 @@ import { TransitionPlayer } from './core/transition.js';
 import { dayKey, heatmapDays } from './core/focusLog.js';
 import { pickMessage, renderNotification } from './core/messages.js';
 import { timerView, focusSummary, formatCountdown, formatElapsed } from './core/display.js';
-import { daysBetween } from './core/exams.js';
+import { daysBetween, nextExam } from './core/exams.js';
 
 const $ = (sel) => document.querySelector(sel);
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -65,6 +65,7 @@ const engine = new AssistantEngine({
   focusLog: store.get(KEYS.focusLog, { sessions: [] }),
   snapshot: store.get(KEYS.engine, null), // sayfa yenilenince kronometre kaldığı yerden (Mac'te: engine.json)
   exams: store.get(KEYS.exams, []), // Mac'te: exams.json
+  ui, // süre metinleri (haftalık özet: "1 sa 30 dk")
 });
 const { machine } = engine;
 const saveEngine = () => store.set(KEYS.engine, engine.snapshot());
@@ -283,9 +284,31 @@ pet.addEventListener('pointerup', () => {
   if (!drag) return;
   pet.classList.remove('dragging');
   if (drag.moved) store.set(KEYS.petPos, { x: pet.offsetLeft, y: pet.offsetTop });
-  else toggleNotes();
+  else onPetClick();
   drag = null;
 });
+
+// Tek tıklama: not defteri. Çift tıklama: dürt (karakter tepki verir). Tek tıklama, ikinci tık gelmeyeceği
+// anlaşılınca (DOUBLE_CLICK_MS) uygulanır; böylece çift tıklama not defterini açıp kapatmaz. Mac'te de aynı.
+const DOUBLE_CLICK_MS = 250;
+let clickTimer = null;
+function onPetClick() {
+  if (clickTimer) {
+    clearTimeout(clickTimer);
+    clickTimer = null;
+    poke();
+    return;
+  }
+  clickTimer = setTimeout(() => { clickTimer = null; toggleNotes(); }, DOUBLE_CLICK_MS);
+}
+function poke() {
+  markInput();
+  canvas.animate(
+    [{ transform: 'translateY(0)' }, { transform: 'translateY(-10px)' }, { transform: 'translateY(0)' }],
+    { duration: 260, easing: 'ease-out' },
+  );
+  applyEvents(engine.poke(sim.now));
+}
 
 $('#click-through').addEventListener('change', (e) => pet.classList.toggle('locked', e.target.checked));
 
@@ -400,7 +423,11 @@ newNote.addEventListener('keydown', (e) => {
 $('#notes-close').addEventListener('click', () => toggleNotes(false));
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'n') { e.preventDefault(); toggleNotes(); }
-  if (e.key === 'Escape' && !notesEl.hidden) toggleNotes(false);
+  if (e.key === 'Escape') {
+    if (!menuEl.hidden) toggleMenu(false);
+    else if (!examsWindow.hidden) toggleExamsWindow(false);
+    else if (!notesEl.hidden) toggleNotes(false);
+  }
 });
 
 // ---------- Zamanlayıcı: kronometre (varsayılan) ve pomodoro ----------
@@ -458,7 +485,7 @@ function renderHeatmap() {
     return i;
   });
   $('#heatmap').replaceChildren(...cells);
-  setText($('#heat-summary'), focusSummary(sessions, today, ui).text);
+  setText($('#heat-summary'), focusSummary(sessions, today, ui, behavior.streak?.minMinutes ?? 10).text);
 }
 
 $('#heat-demo').addEventListener('click', () => {
@@ -515,7 +542,83 @@ function renderExams() {
     return li;
   }));
   $('#exam-empty').hidden = engine.exams.length > 0;
+  const next = nextExam(engine.exams, today);
+  setText($('#exam-next'), next
+    ? `En yakın: ${next.exam.name} · ${next.days === 0 ? 'bugün' : next.days === 1 ? 'yarın' : `${next.days} gün`}`
+    : 'Yaklaşan sınav yok.');
 }
+
+// ---------- Sınavlar penceresi (Mac'te: menüden açılan küçük pencere) ----------
+const examsWindow = $('#exams-window');
+function toggleExamsWindow(force) {
+  const open = force ?? examsWindow.hidden;
+  examsWindow.hidden = !open;
+  if (open) { renderExams(); $('#exam-name').focus(); }
+}
+$('#exams-close').addEventListener('click', () => toggleExamsWindow(false));
+$('#open-exams').addEventListener('click', () => toggleExamsWindow(true));
+
+// ---------- Menü çubuğu açılır menüsü (Mac'te: MenuBarExtra) ----------
+const menuEl = $('#menu');
+const mbButton = $('#mb-button');
+const lockBox = $('#click-through');
+const LOGIN_KEY = 'macAssistant.launchAtLogin';
+function toggleMenu(force) {
+  const open = force ?? menuEl.hidden;
+  menuEl.hidden = !open;
+  mbButton.setAttribute('aria-expanded', String(open));
+  if (open) renderMenu();
+}
+mbButton.addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(); });
+document.addEventListener('pointerdown', (e) => {
+  if (!menuEl.hidden && !menuEl.contains(e.target) && !mbButton.contains(e.target)) toggleMenu(false);
+});
+
+/** Menü içeriği core'daki görünümden (timerView) ve motor durumundan çizilir. */
+function renderMenu() {
+  if (menuEl.hidden || !currentView) return;
+  const v = currentView;
+  setText($('#menu-state'), stateText(engine.state));
+  setText($('#menu-phase'), v.phase);
+  setText($('#menu-time'), v.time);
+  for (const key of ['start', 'pause', 'stop']) {
+    const el = $(`#menu-${key}`);
+    setText(el, v[key].label);
+    el.disabled = !v[key].enabled;
+  }
+  menuEl.querySelectorAll('[data-mode]').forEach((b) => {
+    b.classList.toggle('checked', b.dataset.mode === v.mode);
+    b.setAttribute('aria-checked', String(b.dataset.mode === v.mode));
+    b.disabled = v.modeLocked && b.dataset.mode !== v.mode;
+  });
+  $('#menu-lock').classList.toggle('checked', lockBox.checked);
+  $('#menu-login').classList.toggle('checked', store.get(LOGIN_KEY, true));
+}
+
+for (const key of ['start', 'pause', 'stop']) {
+  $(`#menu-${key}`).addEventListener('click', () => {
+    if (currentView?.[key].enabled) timerCommand(currentView[key].command);
+    renderTimer();
+    renderMenu();
+  });
+}
+menuEl.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => {
+  engine.setTimerMode(b.dataset.mode);
+  renderTimer();
+  renderMenu();
+}));
+$('#menu-notes').addEventListener('click', () => { toggleMenu(false); toggleNotes(true); });
+$('#menu-exams').addEventListener('click', () => { toggleMenu(false); toggleExamsWindow(true); });
+$('#menu-lock').addEventListener('click', () => {
+  lockBox.checked = !lockBox.checked;
+  lockBox.dispatchEvent(new Event('change'));
+  renderMenu();
+});
+$('#menu-login').addEventListener('click', () => { store.set(LOGIN_KEY, !store.get(LOGIN_KEY, true)); renderMenu(); });
+$('#menu-quit').addEventListener('click', () => {
+  toggleMenu(false);
+  notify('Önizleme', 'Mac\'te bu, uygulamayı kapatır (durum kaydedilir).');
+});
 
 $('#exam-form').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -575,6 +678,7 @@ function frame(ts) {
   const clock = new Date(sim.now * 1000);
   setText(dbg.mbClock, clock.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }));
   renderTimer();
+  renderMenu();
 
   const k = dayKey(clock);
   if (k !== lastHeatDay) { lastHeatDay = k; renderHeatmap(); renderExams(); }
