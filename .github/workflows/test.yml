@@ -1,0 +1,44 @@
+# Her gönderimde testler: Swift çekirdeği gerçek bir macOS makinesinde, JS çekirdeği Linux'ta.
+name: Testler
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# Aynı daldaki eski çalıştırmayı iptal et (macOS dakikaları kotadan 10 kat sayılır).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  swift-macos:
+    name: Swift (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sürümler
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+      - name: swift build
+        working-directory: core
+        run: swift build --build-tests
+      - name: swift test
+        working-directory: core
+        run: swift test
+
+  js:
+    name: JS (Node)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm test
+        working-directory: preview
+        run: npm test
