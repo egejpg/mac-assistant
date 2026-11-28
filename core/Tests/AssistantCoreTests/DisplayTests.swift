@@ -55,6 +55,13 @@ final class DisplayTests: XCTestCase {
         XCTAssertEqual(s.sessions, 4)
         XCTAssertEqual(s.text, "Bugün 1 sa 15 dk · bu hafta 2 sa 15 dk · 4 oturum")
         XCTAssertEqual(FocusSummary(log: log, today: date(23, 18), calendar: cal, ui: ui).weekMinutes, 60, "pazartesi")
+
+        // Seri: 26-27-28 Kasım her gün ≥ 10 dk → özete eklenir; bugün henüz çalışılmadıysa dünden sayılır.
+        let withStreak = FocusLog(sessions: log.sessions + [session(date(26), 900), session(date(27), 600)])
+        let ss = FocusSummary(log: withStreak, today: date(28, 18), calendar: cal, ui: ui)
+        XCTAssertEqual(ss.streak, 3)
+        XCTAssertTrue(ss.text.hasSuffix(" · 🔥 3 gün seri"), ss.text)
+        XCTAssertEqual(FocusSummary(log: withStreak, today: date(29, 8), calendar: cal, ui: ui).streak, 3)
     }
 
     func testRealConfigHasUIStrings() throws {

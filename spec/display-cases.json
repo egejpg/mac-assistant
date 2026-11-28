@@ -27,6 +27,7 @@
       "menuBar": "🍅 {time}"
     },
     "summary": "Bugün {today} · bu hafta {week} · {sessions} oturum",
+    "streakSuffix": " · 🔥 {days} gün seri",
     "minutes": "{m} dk",
     "hours": "{h} sa",
     "hoursMinutes": "{h} sa {m} dk"

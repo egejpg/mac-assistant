@@ -36,6 +36,7 @@ struct ScenarioSpec: Decodable {
         var title: String?
         var idle: Double?
         var restart: Bool?
+        var poke: Bool?
         var view: Bool?
         var expect: Expect?
     }
@@ -62,6 +63,12 @@ func runScenario(_ spec: ScenarioSpec, _ s: ScenarioSpec.Scenario, file: StaticS
             case ("stopwatch", "breakReminderMinutes"): behavior.stopwatch.breakReminderMinutes = v
             case ("stopwatch", "autoStopPausedMinutes"): behavior.stopwatch.autoStopPausedMinutes = v
             case ("stopwatch", "quietUnderSeconds"): behavior.stopwatch.quietUnderSeconds = v
+            case ("quietHours", "start"): behavior.quietHours = QuietHoursConfig(start: Int(v), end: behavior.quietHours?.end ?? 7)
+            case ("quietHours", "end"): behavior.quietHours = QuietHoursConfig(start: behavior.quietHours?.start ?? 0, end: Int(v))
+            case ("weeklySummary", "weekday"): behavior.weeklySummary = WeeklySummaryConfig(weekday: Int(v), hour: behavior.weeklySummary?.hour ?? 18)
+            case ("weeklySummary", "hour"): behavior.weeklySummary = WeeklySummaryConfig(weekday: behavior.weeklySummary?.weekday ?? 7, hour: Int(v))
+            case ("streak", "minMinutes"): behavior.streak = StreakConfig(minMinutes: v)
+            case ("poke", "cooldownSeconds"): behavior.poke = PokeConfig(cooldownSeconds: v)
             default: XCTFail("\(s.name): desteklenmeyen ayar \(section).\(key)", file: file, line: line)
             }
         }
@@ -89,6 +96,8 @@ func runScenario(_ spec: ScenarioSpec, _ s: ScenarioSpec.Scenario, file: StaticS
             engine.exams = exams
         } else if let hour = step.greet {
             events = engine.greet(hour: hour, now: now)
+        } else if step.poke == true {
+            events = engine.poke(now: now)
         } else if let command = step.timer {
             events = engine.timer(command, now: now)
         } else if let mode = step.mode {

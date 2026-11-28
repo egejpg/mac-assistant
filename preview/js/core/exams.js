@@ -21,6 +21,29 @@ export function daysFromCivil({ y, m, d }) {
   return era * 146097 + doe - 719468;
 }
 
+/** daysFromCivil'in tersi: gün sayısı → { y, m, d } (Howard Hinnant'ın civil_from_days algoritması). */
+export function civilFromDays(z) {
+  const zz = z + 719468;
+  const era = Math.floor(zz / 146097);
+  const doe = zz - era * 146097;
+  const yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365);
+  const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
+  const mp = Math.floor((5 * doy + 2) / 153);
+  const d = doy - Math.floor((153 * mp + 2) / 5) + 1;
+  const m = mp < 10 ? mp + 3 : mp - 9;
+  return { y: yoe + era * 400 + (m <= 2 ? 1 : 0), m, d };
+}
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/** "2026-02-28" + 1 → "2026-03-01". Geçersiz anahtarda null. */
+export function addDays(key, n) {
+  const c = parseDayKey(key);
+  if (!c) return null;
+  const r = civilFromDays(daysFromCivil(c) + n);
+  return `${String(r.y).padStart(4, '0')}-${pad2(r.m)}-${pad2(r.d)}`;
+}
+
 /** İki gün anahtarı arasındaki gün farkı (to - from); geçersiz anahtarda null. */
 export function daysBetween(fromKey, toKey) {
   const a = parseDayKey(fromKey), b = parseDayKey(toKey);

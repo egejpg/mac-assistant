@@ -25,6 +25,8 @@ public struct UIStrings: Codable, Sendable, Equatable {
     public var stopwatch: StopwatchTexts
     public var pomodoro: PomodoroTexts
     public var summary: String
+    /// Seri 2+ gün ise özete eklenir (" · 🔥 {days} gün seri").
+    public var streakSuffix: String?
     public var minutes: String
     public var hours: String
     public var hoursMinutes: String
@@ -127,9 +129,10 @@ public struct FocusSummary: Sendable, Equatable {
     public var todayMinutes: Int
     public var weekMinutes: Int
     public var sessions: Int
+    public var streak: Int
     public var text: String
 
-    public init(log: FocusLog, today: Date, calendar: Calendar, ui: UIStrings) {
+    public init(log: FocusLog, today: Date, calendar: Calendar, ui: UIStrings, streakMinMinutes: Double = 10) {
         let minutes = log.dailyMinutes(calendar: calendar)
         let todayStart = calendar.startOfDay(for: today)
         // weekday: pazar = 1 … cumartesi = 7 → pazartesiden bu yana geçen gün.
@@ -143,10 +146,15 @@ public struct FocusSummary: Sendable, Equatable {
         todayMinutes = minutes[FocusLog.dayKey(todayStart, calendar: calendar)] ?? 0
         weekMinutes = week
         sessions = log.sessions.count
-        text = MessagesConfig.fill(ui.summary, values: [
+        streak = log.streak(today: FocusLog.dayKey(todayStart, calendar: calendar), calendar: calendar, minMinutes: streakMinMinutes).days
+        var text = MessagesConfig.fill(ui.summary, values: [
             "today": DisplayFormat.minutes(Double(todayMinutes), ui: ui),
             "week": DisplayFormat.minutes(Double(week), ui: ui),
             "sessions": String(sessions),
         ])
+        if streak >= 2, let suffix = ui.streakSuffix {
+            text += MessagesConfig.fill(suffix, values: ["days": String(streak)])
+        }
+        self.text = text
     }
 }

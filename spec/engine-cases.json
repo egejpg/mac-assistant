@@ -1,5 +1,5 @@
 {
-  "_comment": "AssistantEngine senaryoları. t saniye. Adım türleri: {greet: saat} | {timer: start|pause|resume|stop} | {mode: stopwatch|pomodoro} | {exams: [{name, date}]} (sınav listesini ayarlar) | {restart: true} (motor snapshot()+focusLog ile yeniden kurulur, Mac'te uygulamanın kapanıp açılması) | tick (varsayılan). Tick'te 'app' (bundle id) ve 'title' bir sonraki değişene kadar geçerli kalır; 'idle' varsayılan 0. expect: events (olayların kısa hali, sırayla, tam liste), state, mode, accepted (mod değişimi kabul edildi mi), sessions (kayıtlı oturum sayısı), elapsed (kronometre). Senaryo 'behavior' ile davranış ayarlarının alt alanlarını ezebilir (reminders.*, stopwatch.*). Seyrek tick'li senaryolar etkilenmesin diye boşluk kuralı (stopwatch.pauseOnGapSeconds) varsayılan olarak 0 (kapalı). Günler UTC'ye göre hesaplanır (t=0 → 1970-01-01); 'greet' adımı o anın gününü kullanır.",
+  "_comment": "AssistantEngine senaryoları. t saniye. Adım türleri: {greet: saat} | {poke: true} | {timer: start|pause|resume|stop} | {mode: stopwatch|pomodoro} | {exams: [{name, date}]} (sınav listesini ayarlar) | {restart: true} (motor snapshot()+focusLog ile yeniden kurulur, Mac'te uygulamanın kapanıp açılması) | tick (varsayılan). Tick'te 'app' (bundle id) ve 'title' bir sonraki değişene kadar geçerli kalır; 'idle' varsayılan 0. expect: events (olayların kısa hali, sırayla, tam liste), state, mode, accepted (mod değişimi kabul edildi mi), sessions (kayıtlı oturum sayısı), elapsed (kronometre). Senaryo 'behavior' ile davranış ayarlarının alt alanlarını ezebilir (reminders.*, stopwatch.*). Seyrek tick'li senaryolar etkilenmesin diye boşluk kuralı (stopwatch.pauseOnGapSeconds) varsayılan olarak 0 (kapalı). Günler UTC'ye göre hesaplanır (t=0 → 1970-01-01); 'greet' adımı o anın gününü kullanır. Haftanın günü UTC'ye göre (1970-01-01 perşembe). Varsayılan behavior'da quietHours ve weeklySummary yok (kapalı); senaryo açar.",
   "mapping": {
     "version": 1,
     "defaultState": "neutral",
@@ -63,6 +63,12 @@
     },
     "exams": {
       "remindWithinDays": 30
+    },
+    "streak": {
+      "minMinutes": 10
+    },
+    "poke": {
+      "cooldownSeconds": 20
     }
   },
   "scenarios": [
@@ -1016,6 +1022,449 @@
               "say:stopwatchStop(minutes=1)"
             ],
             "sessions": 3
+          }
+        }
+      ]
+    },
+    {
+      "name": "dokunma: duruma göre tepki, bekleme süresinde susar",
+      "steps": [
+        {
+          "t": 0
+        },
+        {
+          "t": 1,
+          "poke": true,
+          "expect": {
+            "events": [
+              "say:poke"
+            ]
+          }
+        },
+        {
+          "t": 10,
+          "poke": true,
+          "expect": {
+            "events": []
+          }
+        },
+        {
+          "t": 21,
+          "poke": true,
+          "expect": {
+            "events": [
+              "say:poke"
+            ]
+          }
+        },
+        {
+          "t": 30,
+          "timer": "start"
+        },
+        {
+          "t": 31,
+          "expect": {
+            "state": "focus"
+          }
+        },
+        {
+          "t": 50,
+          "poke": true,
+          "expect": {
+            "events": [
+              "say:pokeFocus"
+            ]
+          }
+        },
+        {
+          "t": 60,
+          "timer": "stop"
+        },
+        {
+          "t": 61,
+          "expect": {
+            "state": "neutral"
+          }
+        },
+        {
+          "t": 400,
+          "idle": 400,
+          "expect": {
+            "state": "sleeping"
+          }
+        },
+        {
+          "t": 401,
+          "poke": true,
+          "expect": {
+            "events": [
+              "say:pokeSleeping"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "seri: bugün eşik aşılınca kutlar, ertesi gün açılışta hatırlatır",
+      "steps": [
+        {
+          "t": 122400,
+          "timer": "start"
+        },
+        {
+          "t": 123300,
+          "timer": "stop"
+        },
+        {
+          "t": 208800,
+          "timer": "start"
+        },
+        {
+          "t": 209700,
+          "timer": "stop",
+          "expect": {
+            "events": [
+              "session:900",
+              "notify:sessionSaved(minutes=15)",
+              "say:stopwatchStop(minutes=15)",
+              "say:streakUp(days=2)"
+            ]
+          }
+        },
+        {
+          "t": 291600,
+          "greet": 9,
+          "expect": {
+            "events": [
+              "say:morning",
+              "say:streakKeep(days=2)"
+            ]
+          }
+        },
+        {
+          "t": 295200,
+          "timer": "start"
+        },
+        {
+          "t": 295800,
+          "timer": "stop",
+          "expect": {
+            "events": [
+              "session:600",
+              "notify:sessionSaved(minutes=10)",
+              "say:stopwatchStop(minutes=10)",
+              "say:streakUp(days=3)"
+            ]
+          }
+        },
+        {
+          "t": 302400,
+          "timer": "start"
+        },
+        {
+          "t": 303300,
+          "timer": "stop",
+          "expect": {
+            "events": [
+              "session:900",
+              "notify:sessionSaved(minutes=15)",
+              "say:stopwatchStop(minutes=15)"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "seri: bir gün atlanınca bozulur, eşik altı gün sayılmaz",
+      "steps": [
+        {
+          "t": 122400,
+          "timer": "start"
+        },
+        {
+          "t": 123300,
+          "timer": "stop"
+        },
+        {
+          "t": 208800,
+          "timer": "start"
+        },
+        {
+          "t": 209700,
+          "timer": "stop"
+        },
+        {
+          "t": 378000,
+          "greet": 9,
+          "expect": {
+            "events": [
+              "say:morning"
+            ]
+          }
+        },
+        {
+          "t": 381600,
+          "timer": "start"
+        },
+        {
+          "t": 381900,
+          "timer": "stop"
+        },
+        {
+          "t": 464400,
+          "greet": 9,
+          "expect": {
+            "events": [
+              "say:morning"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "sessiz saatler: gece yalnızca bir kez 'saat geç oldu', günlük mesajlar sabaha kalır",
+      "behavior": {
+        "quietHours": {
+          "start": 0,
+          "end": 7
+        },
+        "reminders": {
+          "chatterMinutes": 45
+        }
+      },
+      "steps": [
+        {
+          "t": 0,
+          "exams": [
+            {
+              "name": "Farmakoloji",
+              "date": "1970-01-13"
+            }
+          ]
+        },
+        {
+          "t": 90000,
+          "expect": {
+            "events": [
+              "say:bedtime"
+            ]
+          }
+        },
+        {
+          "t": 90100,
+          "expect": {
+            "events": []
+          }
+        },
+        {
+          "t": 108000,
+          "expect": {
+            "events": []
+          }
+        },
+        {
+          "t": 111600,
+          "expect": {
+            "events": [
+              "say:examCountdown(days=11,exam=Farmakoloji)",
+              "say:personal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "sessiz saatler: gece açılışta yalnızca selam; uyurken 'saat geç oldu' denmez",
+      "behavior": {
+        "quietHours": {
+          "start": 23,
+          "end": 7
+        }
+      },
+      "steps": [
+        {
+          "t": 0,
+          "exams": [
+            {
+              "name": "Farmakoloji",
+              "date": "1970-01-13"
+            }
+          ]
+        },
+        {
+          "t": 90000,
+          "greet": 1,
+          "expect": {
+            "events": [
+              "say:lateNight"
+            ]
+          }
+        },
+        {
+          "t": 90100,
+          "expect": {
+            "events": []
+          }
+        },
+        {
+          "t": 115200,
+          "expect": {
+            "events": [
+              "say:examCountdown(days=11,exam=Farmakoloji)"
+            ]
+          }
+        },
+        {
+          "t": 169800,
+          "idle": 900,
+          "expect": {
+            "state": "sleeping",
+            "events": [
+              "state:neutral->sleeping"
+            ]
+          }
+        },
+        {
+          "t": 169900,
+          "idle": 1000,
+          "expect": {
+            "events": []
+          }
+        },
+        {
+          "t": 180000,
+          "idle": 0,
+          "expect": {
+            "events": [
+              "state:sleeping->neutral",
+              "say:wake",
+              "say:bedtime"
+            ]
+          }
+        },
+        {
+          "t": 183600,
+          "expect": {
+            "events": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "haftalık özet: pazar 18:00'den sonra haftada bir; artış, düşüş, boş hafta",
+      "behavior": {
+        "weeklySummary": {
+          "weekday": 7,
+          "hour": 18
+        }
+      },
+      "steps": [
+        {
+          "t": 36000,
+          "timer": "start"
+        },
+        {
+          "t": 37800,
+          "timer": "stop"
+        },
+        {
+          "t": 320400,
+          "expect": {
+            "events": []
+          }
+        },
+        {
+          "t": 324000,
+          "expect": {
+            "events": [
+              "say:weeklySummary(week=30 dk)"
+            ]
+          }
+        },
+        {
+          "t": 327600,
+          "expect": {
+            "events": []
+          }
+        },
+        {
+          "t": 468000,
+          "timer": "start"
+        },
+        {
+          "t": 473400,
+          "timer": "stop"
+        },
+        {
+          "t": 928800,
+          "expect": {
+            "events": [
+              "say:weeklyUp(diff=1 sa,week=1 sa 30 dk)"
+            ]
+          }
+        },
+        {
+          "t": 1072800,
+          "timer": "start"
+        },
+        {
+          "t": 1074000,
+          "timer": "stop"
+        },
+        {
+          "t": 1540800,
+          "expect": {
+            "events": [
+              "say:weeklyDown(week=20 dk)"
+            ]
+          }
+        },
+        {
+          "t": 2138400,
+          "expect": {
+            "events": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "haftalık özet ve gün mesajları yeniden açılışta tekrar edilmez",
+      "behavior": {
+        "weeklySummary": {
+          "weekday": 7,
+          "hour": 18
+        }
+      },
+      "steps": [
+        {
+          "t": 36000,
+          "timer": "start"
+        },
+        {
+          "t": 37800,
+          "timer": "stop"
+        },
+        {
+          "t": 324000,
+          "greet": 18,
+          "expect": {
+            "events": [
+              "say:evening",
+              "say:weeklySummary(week=30 dk)"
+            ]
+          }
+        },
+        {
+          "t": 327600,
+          "restart": true
+        },
+        {
+          "t": 327600,
+          "greet": 19,
+          "expect": {
+            "events": [
+              "say:evening"
+            ]
           }
         }
       ]

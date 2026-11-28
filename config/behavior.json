@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "_comment": "Süreler saniye/dakika. idleSleepSecondsByState: bazı durumlarda uyku eşiği farklı (PDF okurken fare uzun süre kıpırdamayabilir). sleepExemptStates: hiç uyumayan durumlar. defaultTimerMode: 'stopwatch' (kronometre) ya da 'pomodoro'. stopwatch.pauseOnGapSeconds: Mac uyur ya da uygulama kapanırsa (tick'ler arası bu kadar saniyeden uzun boşluk) kronometre son tick anında mola moduna alınır; aradaki süre sayılmaz. stopwatch.quietUnderSeconds: bundan kısa oturumlar kaydedilir ama karakter bir şey demez, bildirim de çıkmaz. exams.remindWithinDays: en yakın sınav bu kadar gün içindeyse karakter günde bir kez geri sayımı söyler.",
+  "_comment": "Süreler saniye/dakika. idleSleepSecondsByState: bazı durumlarda uyku eşiği farklı (PDF okurken fare uzun süre kıpırdamayabilir). sleepExemptStates: hiç uyumayan durumlar. defaultTimerMode: 'stopwatch' (kronometre) ya da 'pomodoro'. stopwatch.pauseOnGapSeconds: Mac uyur ya da uygulama kapanırsa (tick'ler arası bu kadar saniyeden uzun boşluk) kronometre son tick anında mola moduna alınır; aradaki süre sayılmaz. stopwatch.quietUnderSeconds: bundan kısa oturumlar kaydedilir ama karakter bir şey demez, bildirim de çıkmaz. exams.remindWithinDays: en yakın sınav bu kadar gün içindeyse karakter günde bir kez geri sayımı söyler. streak.minMinutes: seriye sayılmak için bir günde gereken en az çalışma. weeklySummary: haftalık özetin günü (1=pazartesi … 7=pazar) ve saati. quietHours: bu saatler arasında kişisel cümleler, hatırlatmalar ve günlük mesajlar susar (start > end ise gece yarısını aşar). poke.cooldownSeconds: karaktere dokunma tepkisinin bekleme süresi.",
   "switchDelaySeconds": 3,
   "idleSleepSeconds": 300,
   "idleSleepSecondsByState": { "reading": 900, "writing": 600 },
@@ -20,6 +20,20 @@
   },
   "exams": {
     "remindWithinDays": 30
+  },
+  "streak": {
+    "minMinutes": 10
+  },
+  "weeklySummary": {
+    "weekday": 7,
+    "hour": 18
+  },
+  "quietHours": {
+    "start": 0,
+    "end": 7
+  },
+  "poke": {
+    "cooldownSeconds": 20
   },
   "reminders": {
     "longActivityMinutes": 90,

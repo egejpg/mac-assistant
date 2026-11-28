@@ -32,6 +32,14 @@ test('çalışma özeti: bugün, pazartesiden bu yana, oturum sayısı', () => {
   assert.equal(s.weekMinutes, 135);
   assert.equal(s.sessions, 4);
   assert.equal(s.text, 'Bugün 1 sa 15 dk · bu hafta 2 sa 15 dk · 4 oturum');
+  // Seri: 26-27-28 Kasım her gün ≥ 10 dk → özete eklenir.
+  const withStreak = [...sessions, { start: at(26), end: at(26) + 900, focusedSeconds: 900, completed: true },
+    { start: at(27), end: at(27) + 600, focusedSeconds: 600, completed: true }];
+  const ss = focusSummary(withStreak, new Date(2026, 10, 28, 18), spec.ui);
+  assert.equal(ss.streak, 3);
+  assert.ok(ss.text.endsWith(' · 🔥 3 gün seri'), ss.text);
+  // Bugün henüz çalışılmadıysa seri dünden sayılır (29 Kasım sabahı).
+  assert.equal(focusSummary(withStreak, new Date(2026, 10, 29, 8), spec.ui).streak, 3);
   // Pazartesi günü hafta yalnızca o günden oluşur.
   assert.equal(focusSummary(sessions, new Date(2026, 10, 23, 18), spec.ui).weekMinutes, 60);
 });

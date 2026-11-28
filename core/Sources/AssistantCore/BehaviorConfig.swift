@@ -27,6 +27,14 @@ public struct BehaviorConfig: Codable, Sendable, Equatable {
     public var pomodoro: PomodoroConfig
     /// Sınav geri sayımı (yoksa varsayılan: 30 gün).
     public var exams: ExamsConfig?
+    /// Çalışma serisi (yoksa varsayılan: günde 10 dk).
+    public var streak: StreakConfig?
+    /// Haftalık özet (yoksa kapalı).
+    public var weeklySummary: WeeklySummaryConfig?
+    /// Sessiz saatler (yoksa kapalı).
+    public var quietHours: QuietHoursConfig?
+    /// Dokunma tepkisi (yoksa varsayılan: 20 sn bekleme).
+    public var poke: PokeConfig?
     public var reminders: Reminders
 
     public var stateMachine: StateMachineConfig {
@@ -36,6 +44,32 @@ public struct BehaviorConfig: Codable, Sendable, Equatable {
             idleSleepSecondsByState: idleSleepSecondsByState,
             sleepExemptStates: Set(sleepExemptStates))
     }
+}
+
+public struct StreakConfig: Codable, Sendable, Equatable {
+    /// Seriye sayılmak için bir günde gereken en az çalışma (dakika).
+    public var minMinutes: Double
+    public init(minMinutes: Double = 10) { self.minMinutes = minMinutes }
+}
+
+public struct WeeklySummaryConfig: Codable, Sendable, Equatable {
+    /// 1 = pazartesi … 7 = pazar
+    public var weekday: Int
+    /// Bu saatten sonra (0–23)
+    public var hour: Int
+    public init(weekday: Int = 7, hour: Int = 18) { self.weekday = weekday; self.hour = hour }
+}
+
+public struct QuietHoursConfig: Codable, Sendable, Equatable {
+    /// Başlangıç ve bitiş saati (0–23). start > end ise gece yarısını aşar (ör. 23 → 7).
+    public var start: Int
+    public var end: Int
+    public init(start: Int = 0, end: Int = 7) { self.start = start; self.end = end }
+}
+
+public struct PokeConfig: Codable, Sendable, Equatable {
+    public var cooldownSeconds: Double
+    public init(cooldownSeconds: Double = 20) { self.cooldownSeconds = cooldownSeconds }
 }
 
 public enum ConfigLoader {

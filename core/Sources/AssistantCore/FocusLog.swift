@@ -43,6 +43,18 @@ public struct FocusLog: Codable, Sendable, Equatable {
         return seconds.mapValues { Int(($0 / 60).rounded(.down)) }
     }
 
+    /// Çalışma serisi: günde en az `minMinutes` çalışılan ardışık günler.
+    /// Bugün eşik geçildiyse seri bugünden geriye sayılır (`today == true`); geçilmediyse dünden geriye (seri hâlâ "yaşıyor").
+    public func streak(today: String, calendar: Calendar, minMinutes: Double) -> (days: Int, today: Bool) {
+        let minutes = dailyMinutes(calendar: calendar)
+        func ok(_ key: String?) -> Bool { key.map { Double(minutes[$0] ?? 0) >= minMinutes } ?? false }
+        let todayOK = ok(today)
+        var key: String? = todayOK ? today : ExamCalendar.addDays(today, -1)
+        var days = 0
+        while ok(key) { days += 1; key = key.flatMap { ExamCalendar.addDays($0, -1) } }
+        return (days, todayOK)
+    }
+
     /// 0–4 arası yoğunluk (GitHub tarzı).
     public static func level(forMinutes m: Int) -> Int {
         switch m {

@@ -1,5 +1,5 @@
 {
-  "_comment": "Sınav gün hesabı: daysBetween(from, to) = to - from gün (geçersiz → null). nextExam: bugünden itibaren en yakın sınav (bugün dahil).",
+  "_comment": "Sınav gün hesabı: daysBetween(from, to) = to - from gün (geçersiz → null). nextExam: bugünden itibaren en yakın sınav (bugün dahil). addDays(key, n): n gün sonrası (geçersiz → null).",
   "daysBetween": [
     [
       "2026-11-29",
@@ -140,5 +140,47 @@
         "days": 6
       }
     }
+  ],
+  "addDays": [
+    [
+      "2026-02-28",
+      1,
+      "2026-03-01"
+    ],
+    [
+      "2024-02-28",
+      1,
+      "2024-02-29"
+    ],
+    [
+      "2026-12-31",
+      1,
+      "2027-01-01"
+    ],
+    [
+      "1970-01-01",
+      -1,
+      "1969-12-31"
+    ],
+    [
+      "2026-03-01",
+      -1,
+      "2026-02-28"
+    ],
+    [
+      "2026-11-29",
+      0,
+      "2026-11-29"
+    ],
+    [
+      "2026-11-29",
+      400,
+      "2028-01-03"
+    ],
+    [
+      "x",
+      1,
+      null
+    ]
   ]
 }

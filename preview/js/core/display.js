@@ -3,7 +3,7 @@
 // Ekranda görünen yazılar: zamanlayıcı paneli, menü çubuğu, çalışma özeti. Metinler config/messages.json → ui.
 
 import { fillTemplate } from './messages.js';
-import { dayKey, dailyMinutes } from './focusLog.js';
+import { dayKey, dailyMinutes, streakInfo } from './focusLog.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 // Kayan nokta artığı (ör. 1499.9999998) yuvarlamayı bir saniye kaydırmasın.
@@ -69,10 +69,11 @@ export function timerView(engine, ui, now) {
 }
 
 /**
- * Çalışma özeti: bugün, bu hafta (pazartesiden bugüne) ve toplam oturum. Gün yerel saate göre.
+ * Çalışma özeti: bugün, bu hafta (pazartesiden bugüne), toplam oturum ve (2+ gün ise) seri. Gün yerel saate göre.
  * @param {Date} today
+ * @param {number} streakMinMinutes seriye sayılmak için bir günde gereken en az çalışma
  */
-export function focusSummary(sessions, today, ui) {
+export function focusSummary(sessions, today, ui, streakMinMinutes = 10) {
   const minutes = dailyMinutes(sessions);
   const mondayIndex = (today.getDay() + 6) % 7;
   let week = 0;
@@ -81,12 +82,10 @@ export function focusSummary(sessions, today, ui) {
     week += minutes.get(dayKey(d)) ?? 0;
   }
   const todayMinutes = minutes.get(dayKey(today)) ?? 0;
-  return {
-    todayMinutes,
-    weekMinutes: week,
-    sessions: sessions.length,
-    text: fillTemplate(ui.summary, { today: formatMinutes(todayMinutes, ui), week: formatMinutes(week, ui), sessions: sessions.length }),
-  };
+  const streak = streakInfo(minutes, dayKey(today), streakMinMinutes).days;
+  let text = fillTemplate(ui.summary, { today: formatMinutes(todayMinutes, ui), week: formatMinutes(week, ui), sessions: sessions.length });
+  if (streak >= 2 && ui.streakSuffix) text += fillTemplate(ui.streakSuffix, { days: streak });
+  return { todayMinutes, weekMinutes: week, sessions: sessions.length, streak, text };
 }
 
 /** Test senaryoları için düğmenin kısa hali: "Başlat|on". */

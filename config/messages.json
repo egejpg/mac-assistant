@@ -21,6 +21,15 @@
     "examCountdown":   ["{exam} sınavına {days} gün kaldı 📚", "{exam} için geri sayım: {days} gün. Yetişir, merak etme!"],
     "examTomorrow":    ["Yarın {exam} sınavı! Sen hazırsın 💪", "Yarın büyük gün: {exam}. Erken uyumayı unutma 😴"],
     "examToday":       ["Bugün {exam} sınavı, bol şans! 🍀", "{exam} bugün! Derin bir nefes al, bildiklerini yaz 💊"],
+    "streakUp":        ["{days}. gün! Seri devam ediyor 🔥", "{days} gündür her gün çalışıyorsun 🔥 Harikasın!"],
+    "streakKeep":      ["{days} günlük serin var, bugün de biraz çalışalım mı? 🔥", "Serin {days} gün oldu, bugün de bozmayalım mı? 📚"],
+    "weeklySummary":   ["Bu hafta toplam {week} çalıştın 👏", "Haftanın özeti: {week} çalışma. Aferin sana!"],
+    "weeklyUp":        ["Bu hafta {week} çalıştın, geçen haftadan {diff} fazla! 🚀", "Bu hafta {week}! Geçen haftayı {diff} geçtin 👏"],
+    "weeklyDown":      ["Bu hafta {week} çalıştın. Her dakika sayılır, yeni hafta yeni başlangıç 💪", "Bu hafta {week}. Dinlenmek de çalışmanın parçası 🌱"],
+    "bedtime":         ["Saat geç oldu, uyusan mı? 😴", "Uyku da hafızaya yazmanın bir parçası. Yarın devam? 🌙"],
+    "poke":            ["Ne var? 😄", "Buradayım! 👋", "Gıdıklanıyorum 🙈", "Bir şey mi lazım?"],
+    "pokeFocus":       ["Odaklanıyorum, sonra konuşalım 🤫", "Şşş, çalışıyoruz 📚"],
+    "pokeSleeping":    ["Zzz… 5 dakika daha 😴", "Hı? Uyuyordum… 💤"],
     "longActivity":    ["Uzun süredir aynı yerdesin, biraz su iç? 💧", "Gözlerini dinlendirmeyi unutma."],
     "personal":        ["Seninle gurur duyuyorum.", "Bir gün harika bir eczacı olacaksın 💊", "Farmakoloji seni korkutmasın, sen ondan güçlüsün.", "Su içtin mi? Hidrasyon önemli, müstakbel eczacı 💧"]
   },
@@ -38,6 +47,7 @@
       "menuBar": "🍅 {time}"
     },
     "summary": "Bugün {today} · bu hafta {week} · {sessions} oturum",
+    "streakSuffix": " · 🔥 {days} gün seri",
     "minutes": "{m} dk",
     "hours": "{h} sa",
     "hoursMinutes": "{h} sa {m} dk"

@@ -24,8 +24,16 @@ final class ExamTests: XCTestCase {
             var exams: [Exam]
             var expect: Result?
         }
+        struct Add: Decodable {
+            var key: String, n: Int, expect: String?
+            init(from decoder: Decoder) throws {
+                var c = try decoder.unkeyedContainer()
+                key = try c.decode(String.self); n = try c.decode(Int.self); expect = try c.decodeIfPresent(String.self)
+            }
+        }
         var daysBetween: [Days]
         var nextExam: [Next]
+        var addDays: [Add]
     }
 
     func testDaysBetween() throws {
@@ -34,6 +42,11 @@ final class ExamTests: XCTestCase {
         for c in spec.daysBetween {
             XCTAssertEqual(ExamCalendar.daysBetween(c.from, c.to), c.expect, "\(c.from) → \(c.to)")
         }
+    }
+
+    func testAddDays() throws {
+        let spec = try Repo.decode(Spec.self, "spec/exam-cases.json")
+        for c in spec.addDays { XCTAssertEqual(ExamCalendar.addDays(c.key, c.n), c.expect, "\(c.key) + \(c.n)") }
     }
 
     func testNextExam() throws {
