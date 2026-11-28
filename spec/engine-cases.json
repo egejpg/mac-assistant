@@ -1,127 +1,743 @@
 {
-  "_comment": "AssistantEngine senaryoları. t saniye. Adım türleri: {greet: saat} | {timer: start|pause|resume|stop} | {mode: stopwatch|pomodoro} | tick (varsayılan). Tick'te 'app' (bundle id) ve 'title' bir sonraki değişene kadar geçerli kalır; 'idle' varsayılan 0. expect: events (olayların kısa hali, sırayla, tam liste), state, mode, accepted (mod değişimi kabul edildi mi), sessions (kayıtlı oturum sayısı). Senaryo 'reminders' ile davranış ayarındaki hatırlatıcıları ezebilir.",
+  "_comment": "AssistantEngine senaryoları. t saniye. Adım türleri: {greet: saat} | {timer: start|pause|resume|stop} | {mode: stopwatch|pomodoro} | {restart: true} (motor snapshot()+focusLog ile yeniden kurulur, Mac'te uygulamanın kapanıp açılması) | tick (varsayılan). Tick'te 'app' (bundle id) ve 'title' bir sonraki değişene kadar geçerli kalır; 'idle' varsayılan 0. expect: events (olayların kısa hali, sırayla, tam liste), state, mode, accepted (mod değişimi kabul edildi mi), sessions (kayıtlı oturum sayısı), elapsed (kronometre). Senaryo 'behavior' ile davranış ayarlarının alt alanlarını ezebilir (reminders.*, stopwatch.*). Seyrek tick'li senaryolar etkilenmesin diye boşluk kuralı (stopwatch.pauseOnGapSeconds) varsayılan olarak 0 (kapalı).",
   "mapping": {
     "version": 1,
     "defaultState": "neutral",
     "browserDefaultState": "reading",
     "apps": [
-      { "name": "Preview", "bundleId": "com.apple.Preview", "state": "reading" },
-      { "name": "Notes", "bundleId": "com.apple.Notes", "state": "writing" }
+      {
+        "name": "Preview",
+        "bundleId": "com.apple.Preview",
+        "state": "reading"
+      },
+      {
+        "name": "Notes",
+        "bundleId": "com.apple.Notes",
+        "state": "writing"
+      }
     ],
-    "browsers": [{ "name": "Safari", "bundleId": "com.apple.Safari" }],
-    "sites": [{ "match": "YouTube", "state": "watching" }]
+    "browsers": [
+      {
+        "name": "Safari",
+        "bundleId": "com.apple.Safari"
+      }
+    ],
+    "sites": [
+      {
+        "match": "YouTube",
+        "state": "watching"
+      }
+    ]
   },
   "behavior": {
     "version": 1,
     "switchDelaySeconds": 3,
     "idleSleepSeconds": 300,
-    "idleSleepSecondsByState": { "reading": 900 },
-    "sleepExemptStates": ["watching", "listening"],
+    "idleSleepSecondsByState": {
+      "reading": 900
+    },
+    "sleepExemptStates": [
+      "watching",
+      "listening"
+    ],
     "defaultTimerMode": "stopwatch",
-    "stopwatch": { "breakReminderMinutes": 50, "autoStopPausedMinutes": 30 },
-    "pomodoro": { "focusMinutes": 25, "shortBreakMinutes": 5, "longBreakMinutes": 15, "longBreakEvery": 4 },
-    "reminders": { "longActivityMinutes": 90, "longActivityStates": ["reading", "writing"], "chatterMinutes": 0 }
+    "stopwatch": {
+      "breakReminderMinutes": 50,
+      "autoStopPausedMinutes": 30,
+      "pauseOnGapSeconds": 0
+    },
+    "pomodoro": {
+      "focusMinutes": 25,
+      "shortBreakMinutes": 5,
+      "longBreakMinutes": 15,
+      "longBreakEvery": 4
+    },
+    "reminders": {
+      "longActivityMinutes": 90,
+      "longActivityStates": [
+        "reading",
+        "writing"
+      ],
+      "chatterMinutes": 0
+    }
   },
   "scenarios": [
     {
       "name": "açılışta saate göre selam",
       "steps": [
-        { "t": 0, "greet": 9, "expect": { "events": ["say:morning"] } },
-        { "t": 0, "greet": 23, "expect": { "events": ["say:lateNight"] } }
+        {
+          "t": 0,
+          "greet": 9,
+          "expect": {
+            "events": [
+              "say:morning"
+            ]
+          }
+        },
+        {
+          "t": 0,
+          "greet": 23,
+          "expect": {
+            "events": [
+              "say:lateNight"
+            ]
+          }
+        }
       ]
     },
     {
       "name": "uyur ve uyanınca selam verir",
       "steps": [
-        { "t": 0, "app": "com.apple.Preview", "expect": { "state": "neutral", "events": [] } },
-        { "t": 3, "expect": { "state": "reading", "events": ["state:neutral->reading"] } },
-        { "t": 903, "idle": 900, "expect": { "state": "sleeping", "events": ["state:reading->sleeping"] } },
-        { "t": 904, "idle": 0, "expect": { "state": "reading", "events": ["state:sleeping->reading", "say:wake"] } }
+        {
+          "t": 0,
+          "app": "com.apple.Preview",
+          "expect": {
+            "state": "neutral",
+            "events": []
+          }
+        },
+        {
+          "t": 3,
+          "expect": {
+            "state": "reading",
+            "events": [
+              "state:neutral->reading"
+            ]
+          }
+        },
+        {
+          "t": 903,
+          "idle": 900,
+          "expect": {
+            "state": "sleeping",
+            "events": [
+              "state:reading->sleeping"
+            ]
+          }
+        },
+        {
+          "t": 904,
+          "idle": 0,
+          "expect": {
+            "state": "reading",
+            "events": [
+              "state:sleeping->reading",
+              "say:wake"
+            ]
+          }
+        }
       ]
     },
     {
       "name": "kronometre: başlat, mola önerisi, bitir ve kaydet",
       "steps": [
-        { "t": 0, "timer": "start", "expect": { "events": ["say:stopwatchStart"] } },
-        { "t": 1, "expect": { "state": "focus", "events": ["state:neutral->focus"] } },
-        { "t": 2999, "expect": { "events": [] } },
-        { "t": 3000, "expect": { "events": ["notify:breakSuggested(minutes=50)", "say:breakSuggested(minutes=50)"] } },
-        { "t": 3600, "timer": "stop", "expect": { "events": ["session:3600", "notify:sessionSaved(minutes=60)", "say:stopwatchStop(minutes=60)"], "sessions": 1 } },
-        { "t": 3601, "expect": { "state": "neutral", "events": ["state:focus->neutral"] } }
+        {
+          "t": 0,
+          "timer": "start",
+          "expect": {
+            "events": [
+              "say:stopwatchStart"
+            ]
+          }
+        },
+        {
+          "t": 1,
+          "expect": {
+            "state": "focus",
+            "events": [
+              "state:neutral->focus"
+            ]
+          }
+        },
+        {
+          "t": 2999,
+          "expect": {
+            "events": []
+          }
+        },
+        {
+          "t": 3000,
+          "expect": {
+            "events": [
+              "notify:breakSuggested(minutes=50)",
+              "say:breakSuggested(minutes=50)"
+            ]
+          }
+        },
+        {
+          "t": 3600,
+          "timer": "stop",
+          "expect": {
+            "events": [
+              "session:3600",
+              "notify:sessionSaved(minutes=60)",
+              "say:stopwatchStop(minutes=60)"
+            ],
+            "sessions": 1
+          }
+        },
+        {
+          "t": 3601,
+          "expect": {
+            "state": "neutral",
+            "events": [
+              "state:focus->neutral"
+            ]
+          }
+        }
       ]
     },
     {
       "name": "mola verilip unutulan kronometre kendiliğinden kapanır ve kaydedilir",
       "steps": [
-        { "t": 0, "timer": "start" },
-        { "t": 1 },
-        { "t": 600, "timer": "pause", "expect": { "events": [] } },
-        { "t": 601, "expect": { "state": "break", "events": ["state:focus->break"] } },
-        { "t": 2400, "expect": { "state": "neutral", "events": ["session:600", "say:autoStopped", "state:break->neutral"], "sessions": 1 } }
+        {
+          "t": 0,
+          "timer": "start"
+        },
+        {
+          "t": 1
+        },
+        {
+          "t": 600,
+          "timer": "pause",
+          "expect": {
+            "events": []
+          }
+        },
+        {
+          "t": 601,
+          "expect": {
+            "state": "break",
+            "events": [
+              "state:focus->break"
+            ]
+          }
+        },
+        {
+          "t": 2400,
+          "expect": {
+            "state": "neutral",
+            "events": [
+              "session:600",
+              "say:autoStopped",
+              "state:break->neutral"
+            ],
+            "sessions": 1
+          }
+        }
       ]
     },
     {
       "name": "kronometrede devam et komutu",
       "steps": [
-        { "t": 0, "timer": "start" },
-        { "t": 100, "timer": "pause" },
-        { "t": 200, "timer": "resume", "expect": { "events": [] } },
-        { "t": 201, "expect": { "state": "focus" } }
+        {
+          "t": 0,
+          "timer": "start"
+        },
+        {
+          "t": 100,
+          "timer": "pause"
+        },
+        {
+          "t": 200,
+          "timer": "resume",
+          "expect": {
+            "events": []
+          }
+        },
+        {
+          "t": 201,
+          "expect": {
+            "state": "focus"
+          }
+        }
       ]
     },
     {
       "name": "pomodoro: odak biter, mola başlar, mola biter",
       "steps": [
-        { "t": 0, "mode": "pomodoro", "expect": { "accepted": true, "mode": "pomodoro" } },
-        { "t": 0, "timer": "start", "expect": { "events": ["say:focusStart"] } },
-        { "t": 1, "expect": { "state": "focus", "events": ["state:neutral->focus"] } },
-        { "t": 1500, "expect": { "state": "break", "events": ["session:1500", "notify:focusCompleted", "say:focusEnd", "state:focus->break"], "sessions": 1 } },
-        { "t": 1800, "expect": { "state": "neutral", "events": ["notify:breakCompleted", "say:breakEnd", "state:break->neutral"] } }
+        {
+          "t": 0,
+          "mode": "pomodoro",
+          "expect": {
+            "accepted": true,
+            "mode": "pomodoro"
+          }
+        },
+        {
+          "t": 0,
+          "timer": "start",
+          "expect": {
+            "events": [
+              "say:focusStart"
+            ]
+          }
+        },
+        {
+          "t": 1,
+          "expect": {
+            "state": "focus",
+            "events": [
+              "state:neutral->focus"
+            ]
+          }
+        },
+        {
+          "t": 1500,
+          "expect": {
+            "state": "break",
+            "events": [
+              "session:1500",
+              "notify:focusCompleted",
+              "say:focusEnd",
+              "state:focus->break"
+            ],
+            "sessions": 1
+          }
+        },
+        {
+          "t": 1800,
+          "expect": {
+            "state": "neutral",
+            "events": [
+              "notify:breakCompleted",
+              "say:breakEnd",
+              "state:break->neutral"
+            ]
+          }
+        }
       ]
     },
     {
       "name": "yarıda bırakılan pomodoro da kaydedilir",
       "steps": [
-        { "t": 0, "mode": "pomodoro" },
-        { "t": 0, "timer": "start" },
-        { "t": 600, "timer": "stop", "expect": { "events": ["session:600"], "sessions": 1 } }
+        {
+          "t": 0,
+          "mode": "pomodoro"
+        },
+        {
+          "t": 0,
+          "timer": "start"
+        },
+        {
+          "t": 600,
+          "timer": "stop",
+          "expect": {
+            "events": [
+              "session:600"
+            ],
+            "sessions": 1
+          }
+        }
       ]
     },
     {
       "name": "zamanlayıcı çalışırken mod değişmez",
       "steps": [
-        { "t": 0, "timer": "start" },
-        { "t": 1, "mode": "pomodoro", "expect": { "accepted": false, "mode": "stopwatch" } },
-        { "t": 2, "timer": "stop", "expect": { "sessions": 1 } },
-        { "t": 3, "mode": "pomodoro", "expect": { "accepted": true, "mode": "pomodoro" } }
+        {
+          "t": 0,
+          "timer": "start"
+        },
+        {
+          "t": 1,
+          "mode": "pomodoro",
+          "expect": {
+            "accepted": false,
+            "mode": "stopwatch"
+          }
+        },
+        {
+          "t": 2,
+          "timer": "stop",
+          "expect": {
+            "sessions": 1
+          }
+        },
+        {
+          "t": 3,
+          "mode": "pomodoro",
+          "expect": {
+            "accepted": true,
+            "mode": "pomodoro"
+          }
+        }
       ]
     },
     {
       "name": "uzun okuma hatırlatması bir kez, kişisel cümleler aralıkla",
-      "reminders": { "chatterMinutes": 45 },
+      "behavior": {
+        "reminders": {
+          "chatterMinutes": 45
+        }
+      },
       "steps": [
-        { "t": 0, "app": "com.apple.Preview", "expect": { "events": [] } },
-        { "t": 3, "expect": { "events": ["state:neutral->reading"] } },
-        { "t": 2700, "expect": { "events": ["say:personal"] } },
-        { "t": 5402, "expect": { "events": ["say:personal"] } },
-        { "t": 5403, "expect": { "events": ["say:longActivity"] } },
-        { "t": 5404, "expect": { "events": [] } }
+        {
+          "t": 0,
+          "app": "com.apple.Preview",
+          "expect": {
+            "events": []
+          }
+        },
+        {
+          "t": 3,
+          "expect": {
+            "events": [
+              "state:neutral->reading"
+            ]
+          }
+        },
+        {
+          "t": 2700,
+          "expect": {
+            "events": [
+              "say:personal"
+            ]
+          }
+        },
+        {
+          "t": 5402,
+          "expect": {
+            "events": [
+              "say:personal"
+            ]
+          }
+        },
+        {
+          "t": 5403,
+          "expect": {
+            "events": [
+              "say:longActivity"
+            ]
+          }
+        },
+        {
+          "t": 5404,
+          "expect": {
+            "events": []
+          }
+        }
       ]
     },
     {
       "name": "uyurken kişisel cümle yok; uyanınca önce selam, sonra bekleyen cümle",
-      "reminders": { "chatterMinutes": 45 },
+      "behavior": {
+        "reminders": {
+          "chatterMinutes": 45
+        }
+      },
       "steps": [
-        { "t": 400, "app": "com.apple.finder", "idle": 400, "expect": { "state": "sleeping", "events": ["state:neutral->sleeping"] } },
-        { "t": 2800, "idle": 2800, "expect": { "events": [] } },
-        { "t": 2801, "idle": 0, "expect": { "state": "neutral", "events": ["state:sleeping->neutral", "say:wake", "say:personal"] } }
+        {
+          "t": 400,
+          "app": "com.apple.finder",
+          "idle": 400,
+          "expect": {
+            "state": "sleeping",
+            "events": [
+              "state:neutral->sleeping"
+            ]
+          }
+        },
+        {
+          "t": 2800,
+          "idle": 2800,
+          "expect": {
+            "events": []
+          }
+        },
+        {
+          "t": 2801,
+          "idle": 0,
+          "expect": {
+            "state": "neutral",
+            "events": [
+              "state:sleeping->neutral",
+              "say:wake",
+              "say:personal"
+            ]
+          }
+        }
       ]
     },
     {
       "name": "sıfır saniyelik oturum kaydedilmez, bildirim de çıkmaz",
       "steps": [
-        { "t": 0, "timer": "start" },
-        { "t": 0, "timer": "stop", "expect": { "events": [], "sessions": 0 } }
+        {
+          "t": 0,
+          "timer": "start"
+        },
+        {
+          "t": 0,
+          "timer": "stop",
+          "expect": {
+            "events": [],
+            "sessions": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mac kısa süre uyursa kronometre son tick anında molaya alınır, aradaki süre sayılmaz",
+      "behavior": {
+        "stopwatch": {
+          "pauseOnGapSeconds": 120
+        }
+      },
+      "steps": [
+        {
+          "t": 0,
+          "timer": "start"
+        },
+        {
+          "t": 1,
+          "expect": {
+            "state": "focus"
+          }
+        },
+        {
+          "t": 100,
+          "expect": {
+            "events": []
+          }
+        },
+        {
+          "t": 220,
+          "expect": {
+            "events": []
+          }
+        },
+        {
+          "t": 520,
+          "expect": {
+            "state": "break",
+            "elapsed": 220,
+            "events": [
+              "say:gapPaused",
+              "state:focus->break"
+            ]
+          }
+        },
+        {
+          "t": 600,
+          "timer": "resume",
+          "expect": {
+            "events": []
+          }
+        },
+        {
+          "t": 601,
+          "expect": {
+            "state": "focus"
+          }
+        },
+        {
+          "t": 660,
+          "timer": "stop",
+          "expect": {
+            "events": [
+              "session:280",
+              "notify:sessionSaved(minutes=4)",
+              "say:stopwatchStop(minutes=4)"
+            ],
+            "sessions": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "uzun aradan sonra (30 dk'yı aşan) oturum kaydedilip kapanır, molada bekletme denmez",
+      "behavior": {
+        "stopwatch": {
+          "pauseOnGapSeconds": 120
+        }
+      },
+      "steps": [
+        {
+          "t": 0,
+          "timer": "start"
+        },
+        {
+          "t": 1
+        },
+        {
+          "t": 60
+        },
+        {
+          "t": 4200,
+          "expect": {
+            "state": "neutral",
+            "events": [
+              "session:60",
+              "say:autoStopped",
+              "state:focus->neutral"
+            ],
+            "sessions": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "boşluk kuralı duraklatılmış kronometreye dokunmaz",
+      "behavior": {
+        "stopwatch": {
+          "pauseOnGapSeconds": 120
+        }
+      },
+      "steps": [
+        {
+          "t": 0,
+          "timer": "start"
+        },
+        {
+          "t": 1
+        },
+        {
+          "t": 100,
+          "timer": "pause"
+        },
+        {
+          "t": 101,
+          "expect": {
+            "state": "break"
+          }
+        },
+        {
+          "t": 1000,
+          "expect": {
+            "state": "break",
+            "elapsed": 100,
+            "events": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "uygulama kapanıp açılınca kronometre kaldığı yerden devam eder",
+      "behavior": {
+        "stopwatch": {
+          "pauseOnGapSeconds": 120
+        }
+      },
+      "steps": [
+        {
+          "t": 0,
+          "timer": "start"
+        },
+        {
+          "t": 1
+        },
+        {
+          "t": 60
+        },
+        {
+          "t": 100,
+          "restart": true
+        },
+        {
+          "t": 100,
+          "expect": {
+            "state": "focus",
+            "elapsed": 100,
+            "events": [
+              "state:neutral->focus"
+            ]
+          }
+        },
+        {
+          "t": 160,
+          "timer": "stop",
+          "expect": {
+            "events": [
+              "session:160",
+              "notify:sessionSaved(minutes=2)",
+              "say:stopwatchStop(minutes=2)"
+            ],
+            "sessions": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "uygulama uzun süre kapalı kaldıysa açılışta kronometre molada bekler",
+      "behavior": {
+        "stopwatch": {
+          "pauseOnGapSeconds": 120
+        }
+      },
+      "steps": [
+        {
+          "t": 0,
+          "timer": "start"
+        },
+        {
+          "t": 1
+        },
+        {
+          "t": 100
+        },
+        {
+          "t": 200
+        },
+        {
+          "t": 300
+        },
+        {
+          "t": 1000,
+          "restart": true
+        },
+        {
+          "t": 1000,
+          "expect": {
+            "state": "break",
+            "elapsed": 300,
+            "events": [
+              "say:gapPaused",
+              "state:neutral->break"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "yeniden açılışta mod ve pomodoro da korunur",
+      "steps": [
+        {
+          "t": 0,
+          "mode": "pomodoro"
+        },
+        {
+          "t": 0,
+          "timer": "start"
+        },
+        {
+          "t": 1
+        },
+        {
+          "t": 600,
+          "restart": true
+        },
+        {
+          "t": 600,
+          "expect": {
+            "mode": "pomodoro",
+            "state": "focus",
+            "events": [
+              "state:neutral->focus"
+            ]
+          }
+        },
+        {
+          "t": 1500,
+          "expect": {
+            "state": "break",
+            "events": [
+              "session:1500",
+              "notify:focusCompleted",
+              "say:focusEnd",
+              "state:focus->break"
+            ],
+            "sessions": 1
+          }
+        }
       ]
     }
   ]

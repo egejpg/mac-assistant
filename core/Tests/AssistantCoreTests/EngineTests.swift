@@ -11,6 +11,7 @@ final class EngineTests: XCTestCase {
             var mode: TimerMode?
             var accepted: Bool?
             var sessions: Int?
+            var elapsed: Double?
         }
         struct Step: Decodable {
             var t: Double
@@ -20,11 +21,13 @@ final class EngineTests: XCTestCase {
             var app: String?
             var title: String?
             var idle: Double?
+            var restart: Bool?
             var expect: Expect?
         }
         struct Scenario: Decodable {
             var name: String
-            var reminders: [String: Double]?
+            /// Bölüm → alan → değer (ör. "stopwatch": {"pauseOnGapSeconds": 120}).
+            var behavior: [String: [String: Double]]?
             var steps: [Step]
         }
         var mapping: MappingConfig
@@ -37,9 +40,17 @@ final class EngineTests: XCTestCase {
         XCTAssertFalse(spec.scenarios.isEmpty)
         for s in spec.scenarios {
             var behavior = spec.behavior
-            if let r = s.reminders {
-                if let v = r["chatterMinutes"] { behavior.reminders.chatterMinutes = v }
-                if let v = r["longActivityMinutes"] { behavior.reminders.longActivityMinutes = v }
+            for (section, values) in s.behavior ?? [:] {
+                for (key, v) in values {
+                    switch (section, key) {
+                    case ("reminders", "chatterMinutes"): behavior.reminders.chatterMinutes = v
+                    case ("reminders", "longActivityMinutes"): behavior.reminders.longActivityMinutes = v
+                    case ("stopwatch", "pauseOnGapSeconds"): behavior.stopwatch.pauseOnGapSeconds = v
+                    case ("stopwatch", "breakReminderMinutes"): behavior.stopwatch.breakReminderMinutes = v
+                    case ("stopwatch", "autoStopPausedMinutes"): behavior.stopwatch.autoStopPausedMinutes = v
+                    default: XCTFail("\(s.name): desteklenmeyen ayar \(section).\(key)")
+                    }
+                }
             }
             var engine = AssistantEngine(mapping: spec.mapping, behavior: behavior, now: at(0))
             var input = ActivityInput()
@@ -47,7 +58,12 @@ final class EngineTests: XCTestCase {
                 let now = at(step.t)
                 var events: [EngineEvent] = []
                 var accepted: Bool?
-                if let hour = step.greet {
+                if step.restart == true {
+                    // Uygulama kapanıp açıldı: kaydedilen durum gerçekten JSON'a yazılıp geri okunur.
+                    let data = try JSONCoding.encoder.encode(engine.snapshot)
+                    let snapshot = try JSONCoding.decoder.decode(EngineSnapshot.self, from: data)
+                    engine = AssistantEngine(mapping: spec.mapping, behavior: behavior, now: now, focusLog: engine.focusLog, snapshot: snapshot)
+                } else if let hour = step.greet {
                     events = engine.greet(hour: hour)
                 } else if let command = step.timer {
                     events = engine.timer(command, now: now)
@@ -65,6 +81,7 @@ final class EngineTests: XCTestCase {
                 if let mode = e.mode { XCTAssertEqual(engine.timerMode, mode, "\(label) mode") }
                 if let a = e.accepted { XCTAssertEqual(accepted, a, "\(label) accepted") }
                 if let n = e.sessions { XCTAssertEqual(engine.focusLog.sessions.count, n, "\(label) sessions") }
+                if let el = e.elapsed { XCTAssertEqual(engine.stopwatch.elapsed(at: now), el, accuracy: 1e-9, "\(label) elapsed") }
             }
         }
     }
@@ -90,5 +107,79 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(engine.state, .reading)
         XCTAssertEqual(events.first, .stateChanged(from: .neutral, to: .reading))
         XCTAssertTrue(engine.isBrowser(ActivityInput(bundleId: "com.apple.Safari")))
+    }
+
+    // MARK: - AssistantStore
+
+    private func tempDir() -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("AssistantStoreTests-\(UUID().uuidString)")
+    }
+
+    func testStoreEmptyDirectoryGivesDefaults() throws {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let loaded = AssistantStore(directory: dir).loadAll(now: at(0))
+        XCTAssertEqual(loaded.notebook, Notebook())
+        XCTAssertEqual(loaded.focusLog, FocusLog())
+        XCTAssertNil(loaded.engine)
+        XCTAssertEqual(loaded.recovered, [])
+    }
+
+    func testStoreRoundTripAndRestartContinuesStopwatch() throws {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = AssistantStore(directory: dir)
+        let mapping = try Repo.decode(MappingConfig.self, "config/app-mapping.json")
+        let behavior = try Repo.decode(BehaviorConfig.self, "config/behavior.json")
+
+        // Açık uygulama: kronometre çalışıyor, bir not var, bir oturum kayıtlı.
+        var engine = AssistantEngine(mapping: mapping, behavior: behavior, now: at(1_000))
+        _ = engine.timer(.start, now: at(1_000))
+        _ = engine.tick(input: ActivityInput(), idleSeconds: 0, now: at(1_060))
+        var book = Notebook()
+        book.add("Farmakoloji 5. hafta tekrar", now: at(1_000))
+        engine.focusLog.record(FocusSession(start: at(0), end: at(600), focusedSeconds: 600, completed: true))
+        try store.save(book)
+        try store.save(engine.focusLog)
+        try store.save(engine.snapshot)
+
+        // Uygulama 30 sn sonra yeniden açıldı (boşluk eşiğinin altında): kronometre devam eder.
+        let loaded = store.loadAll(now: at(1_090))
+        XCTAssertEqual(loaded.recovered, [])
+        XCTAssertEqual(loaded.notebook, book)
+        XCTAssertEqual(loaded.focusLog.sessions.count, 1)
+        var reopened = AssistantEngine(mapping: mapping, behavior: behavior, now: at(1_090), focusLog: loaded.focusLog, snapshot: loaded.engine)
+        let events = reopened.tick(input: ActivityInput(), idleSeconds: 0, now: at(1_090))
+        XCTAssertEqual(reopened.state, .focus)
+        XCTAssertTrue(reopened.stopwatch.isRunning)
+        XCTAssertEqual(reopened.stopwatch.elapsed(at: at(1_090)), 90, accuracy: 1e-9)
+        XCTAssertFalse(events.contains(.say(event: "gapPaused", values: [:])))
+    }
+
+    func testStoreMovesCorruptFileAsideAndKeepsOthers() throws {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = AssistantStore(directory: dir)
+        var book = Notebook()
+        book.add("bozulmayan not", now: at(0))
+        try store.save(book)
+        try Data("{ bu json değil".utf8).write(to: store.url(.focusLog))
+
+        let loaded = store.loadAll(now: at(1_700_000_000))
+        XCTAssertEqual(loaded.notebook, book, "sağlam dosya etkilenmez")
+        XCTAssertEqual(loaded.focusLog, FocusLog(), "bozuk dosya yerine boş kayıt")
+        XCTAssertEqual(loaded.recovered, ["focus-log.bozuk-1700000000.json"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: store.url(.focusLog).path), "bozuk dosya kenara alındı")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("focus-log.bozuk-1700000000.json").path), "veri silinmedi")
+    }
+
+    func testOldSnapshotUsesCurrentConfig() throws {
+        // Kayıttaki ayar eski olsa da güncel config kullanılır.
+        let mapping = try Repo.decode(MappingConfig.self, "config/app-mapping.json")
+        var behavior = try Repo.decode(BehaviorConfig.self, "config/behavior.json")
+        let old = AssistantEngine(mapping: mapping, behavior: behavior, now: at(0)).snapshot
+        behavior.stopwatch.breakReminderMinutes = 10
+        let engine = AssistantEngine(mapping: mapping, behavior: behavior, now: at(0), snapshot: old)
+        XCTAssertEqual(engine.stopwatch.config.breakReminderMinutes, 10)
     }
 }

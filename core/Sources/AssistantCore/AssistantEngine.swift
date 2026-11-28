@@ -39,6 +39,16 @@ public enum TimerCommand: String, Codable, Sendable {
     case start, pause, resume, stop
 }
 
+/// Motorun diske yazılan durumu: zamanlayıcılar, mod ve son tick anı. Ayarlar kaydedilmez, her açılışta config'ten gelir.
+/// Mac'te her zamanlayıcı komutundan sonra, dakikada bir ve kapanışta yazılır (`AssistantStore`).
+public struct EngineSnapshot: Codable, Sendable, Equatable {
+    public var version: Int
+    public var timerMode: TimerMode
+    public var lastTick: Date
+    public var stopwatch: Stopwatch
+    public var pomodoro: PomodoroTimer
+}
+
 public struct AssistantEngine: Sendable {
     private struct Stretch: Sendable {
         var state: ActivityState
@@ -58,29 +68,36 @@ public struct AssistantEngine: Sendable {
     public private(set) var activity: ActivityState
     private var stretch: Stretch
     private var lastChatter: Date
+    /// Son tick anı: Mac uykusu / uygulama kapanması boşluğunu algılamak için.
+    public private(set) var lastTick: Date
 
     /// - Parameters:
-    ///   - stopwatch, pomodoro: diskten geri yüklenen zamanlayıcılar (uygulama yeniden açıldığında).
+    ///   - focusLog: diskten yüklenen oturum kaydı.
+    ///   - snapshot: diskten yüklenen motor durumu (uygulama yeniden açıldığında). Ayarlar yine `behavior`'dan gelir.
     public init(
         mapping: MappingConfig,
         behavior: BehaviorConfig,
         now: Date,
         focusLog: FocusLog = FocusLog(),
-        stopwatch: Stopwatch? = nil,
-        pomodoro: PomodoroTimer? = nil,
-        timerMode: TimerMode? = nil,
+        snapshot: EngineSnapshot? = nil,
         initialState: ActivityState = .neutral
     ) {
         self.behavior = behavior
         self.mapper = ActivityMapper(config: mapping)
         self.machine = StateMachine(config: behavior.stateMachine, initial: initialState)
-        self.stopwatch = stopwatch ?? Stopwatch(config: behavior.stopwatch)
-        self.pomodoro = pomodoro ?? PomodoroTimer(config: behavior.pomodoro)
-        self.timerMode = timerMode ?? behavior.defaultTimerMode
+        self.stopwatch = snapshot?.stopwatch.with(config: behavior.stopwatch) ?? Stopwatch(config: behavior.stopwatch)
+        self.pomodoro = snapshot?.pomodoro.with(config: behavior.pomodoro) ?? PomodoroTimer(config: behavior.pomodoro)
+        self.timerMode = snapshot?.timerMode ?? behavior.defaultTimerMode
         self.focusLog = focusLog
         self.activity = mapping.defaultState
         self.stretch = Stretch(state: initialState, since: now)
         self.lastChatter = now
+        self.lastTick = snapshot?.lastTick ?? now
+    }
+
+    /// Diske yazılacak durum.
+    public var snapshot: EngineSnapshot {
+        EngineSnapshot(version: 1, timerMode: timerMode, lastTick: lastTick, stopwatch: stopwatch, pomodoro: pomodoro)
     }
 
     /// Mantıksal durum (durum makinesi).
@@ -138,8 +155,19 @@ public struct AssistantEngine: Sendable {
     ///   - input: öndeki uygulama (ve tarayıcıysa sekme başlığı)
     ///   - idleSeconds: klavye/fare kullanılmayan süre
     public mutating func tick(input: ActivityInput, idleSeconds: Double, now: Date) -> [EngineEvent] {
+        // Boşluk: Mac uyudu ya da uygulama kapalıydı. Çalışan kronometre son tick anında molaya alınır,
+        // aradaki süre sayılmaz. Boşluk otomatik kapanma süresini de aştıysa aşağıdaki tick oturumu kaydedip kapatır.
+        let gapLimit = behavior.stopwatch.pauseOnGapSeconds ?? 0
+        var pausedForGap = false
+        if gapLimit > 0, now.timeIntervalSince(lastTick) > gapLimit, stopwatch.isRunning {
+            stopwatch.pause(now: lastTick)
+            pausedForGap = true
+        }
+        lastTick = now
+
         var events = handle(pomodoro.tick(now: now))
         events += handle(stopwatch.tick(now: now), now: now)
+        if pausedForGap && stopwatch.isActive { events.append(.say(event: "gapPaused", values: [:])) }
 
         activity = mapper.state(for: input)
         let prev = machine.current

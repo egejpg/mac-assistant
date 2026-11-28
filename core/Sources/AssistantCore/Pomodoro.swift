@@ -84,6 +84,13 @@ public struct PomodoroTimer: Codable, Sendable, Equatable {
     public var isRunning: Bool { endsAt != nil }
     public var isPaused: Bool { pausedRemaining != nil }
 
+    /// Kaydedilmiş durumu güncel ayarlarla kullanmak için (ayarlar kayıttan değil config'ten gelir).
+    public func with(config: PomodoroConfig) -> PomodoroTimer {
+        var copy = self
+        copy.config = config
+        return copy
+    }
+
     public func duration(of phase: PomodoroPhase) -> Double {
         switch phase {
         case .focus: return config.focusMinutes * 60

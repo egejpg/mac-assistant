@@ -51,7 +51,7 @@ const store = {
   },
   set(key, value) { localStorage.setItem(key, JSON.stringify(value)); },
 };
-const KEYS = { notes: 'macAssistant.notes', focusLog: 'macAssistant.focusLog', petPos: 'macAssistant.petPos' };
+const KEYS = { notes: 'macAssistant.notes', focusLog: 'macAssistant.focusLog', petPos: 'macAssistant.petPos', engine: 'macAssistant.engine' };
 
 // ---------- Çekirdek: motor ----------
 // Simülasyon saati: mantık bununla yürür (hızlandırılabilir). Çizim gerçek zamanla.
@@ -61,8 +61,11 @@ const markInput = () => { sim.lastInput = sim.now; };
 const engine = new AssistantEngine({
   mapping, behavior, now: sim.now,
   focusLog: store.get(KEYS.focusLog, { sessions: [] }),
+  snapshot: store.get(KEYS.engine, null), // sayfa yenilenince kronometre kaldığı yerden (Mac'te: engine.json)
 });
 const { machine, stopwatch, pomodoro: pomo } = engine;
+const saveEngine = () => store.set(KEYS.engine, engine.snapshot());
+window.addEventListener('pagehide', saveEngine);
 
 /** Motorun döndürdüğü olayları uygula (Mac'te: balon, UNUserNotification, JSONFileStore). */
 function applyEvents(events) {
@@ -390,7 +393,7 @@ for (const b of modeButtons) {
 }
 
 // Zamanlayıcıya tıklamak da klavye/fare girdisidir (Mac'te menü çubuğuna tıklamak boşta sayacını sıfırlar).
-const timerCommand = (command) => { markInput(); applyEvents(engine.timer(command, sim.now)); };
+const timerCommand = (command) => { markInput(); applyEvents(engine.timer(command, sim.now)); saveEngine(); };
 $('#timer-start').addEventListener('click', () => timerCommand('start'));
 $('#timer-pause').addEventListener('click', () => {
   timerCommand(engine.timerMode === 'pomodoro' && pomo.isPaused ? 'resume' : 'pause');
@@ -512,6 +515,7 @@ const dbg = {
 
 let lastTs = performance.now();
 let lastHeatDay = dayKey(new Date(sim.now * 1000));
+let lastEngineSave = 0;
 function frame(ts) {
   const dt = Math.min(0.25, (ts - lastTs) / 1000);
   lastTs = ts;
@@ -550,6 +554,8 @@ function frame(ts) {
 
   const k = dayKey(clock);
   if (k !== lastHeatDay) { lastHeatDay = k; renderHeatmap(); }
+  // Mac'te dakikada bir; önizlemede 10 sn'de bir (gerçek zaman).
+  if (realClock - lastEngineSave >= 10) { lastEngineSave = realClock; saveEngine(); }
 
   requestAnimationFrame(frame);
 }

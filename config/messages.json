@@ -11,6 +11,7 @@
     "stopwatchStop":   ["Bu oturumda {minutes} dakika çalıştın 👏", "{minutes} dakika, kaydettim!"],
     "breakSuggested":  ["{minutes} dakikadır çalışıyorsun, 10 dakika mola? ☕", "Gözlerini dinlendirme zamanı. Biraz kalk, su iç 💧"],
     "autoStopped":     ["Kronometreyi açık unuttun, ben kapattım 😊"],
+    "gapPaused":       ["Bir süre yoktun, kronometreyi molada bekletiyorum ☕", "Hoş geldin! Kronometre seni molada bekliyordu."],
 
     "focusStart":      ["Hadi odaklanalım! 🎯", "25 dakika, sadece sen ve ders."],
     "focusEnd":        ["Harika iş! Mola zamanı 🎉", "Bir pomodoro daha bitti!"],

@@ -10,10 +10,14 @@ public struct StopwatchConfig: Codable, Sendable, Equatable {
     public var breakReminderMinutes: Double
     /// Bu kadar dakika duraklatılmış kalırsa oturum kendiliğinden kapanır. 0 → kapalı.
     public var autoStopPausedMinutes: Double
+    /// Motor: tick'ler arası bu kadar saniyeden uzun boşlukta (Mac uyudu / uygulama kapalıydı)
+    /// çalışan kronometreyi son tick anında molaya alır. nil ya da 0 → kapalı.
+    public var pauseOnGapSeconds: Double?
 
-    public init(breakReminderMinutes: Double = 50, autoStopPausedMinutes: Double = 30) {
+    public init(breakReminderMinutes: Double = 50, autoStopPausedMinutes: Double = 30, pauseOnGapSeconds: Double? = 120) {
         self.breakReminderMinutes = breakReminderMinutes
         self.autoStopPausedMinutes = autoStopPausedMinutes
+        self.pauseOnGapSeconds = pauseOnGapSeconds
     }
 }
 
@@ -64,6 +68,13 @@ public struct Stopwatch: Codable, Sendable, Equatable {
 
     public var isRunning: Bool { runningSince != nil }
     public var isActive: Bool { startedAt != nil }
+
+    /// Kaydedilmiş durumu güncel ayarlarla kullanmak için (ayarlar kayıttan değil config'ten gelir).
+    public func with(config: StopwatchConfig) -> Stopwatch {
+        var copy = self
+        copy.config = config
+        return copy
+    }
 
     public func elapsed(at now: Date) -> Double {
         accumulated + (runningSince.map { max(0, now.timeIntervalSince($0)) } ?? 0)

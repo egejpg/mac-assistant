@@ -24,7 +24,7 @@ export class AssistantEngine {
   /**
    * @param {{mapping: object, behavior: object, now: number, focusLog?: {sessions: object[]}, initialState?: string}} opts
    */
-  constructor({ mapping, behavior, now, focusLog = { sessions: [] }, initialState = 'neutral' }) {
+  constructor({ mapping, behavior, now, focusLog = { sessions: [] }, snapshot = null, initialState = 'neutral' }) {
     this.behavior = behavior;
     this.stateFor = createMapper(mapping);
     this.machine = new StateMachine(behavior, initialState);
@@ -35,6 +35,26 @@ export class AssistantEngine {
     this.activity = mapping.defaultState;
     this.stretch = { state: initialState, since: now, reminded: false };
     this.lastChatter = now;
+    /** Son tick anı: Mac uykusu / uygulama kapanması boşluğunu algılamak için. */
+    this.lastTick = now;
+    if (snapshot) this.#restore(snapshot);
+  }
+
+  /**
+   * Kaydedilecek durum (zamanlayıcılar, mod, son tick). Ayarlar kaydedilmez, her açılışta config'ten gelir.
+   * Mac'te: her zamanlayıcı komutundan sonra, dakikada bir ve kapanışta yazılır.
+   */
+  snapshot() {
+    const { config: _s, ...stopwatch } = this.stopwatch;
+    const { config: _p, ...pomodoro } = this.pomodoro;
+    return structuredClone({ version: 1, timerMode: this.timerMode, lastTick: this.lastTick, stopwatch, pomodoro });
+  }
+
+  #restore(snap) {
+    if (snap.timerMode === 'stopwatch' || snap.timerMode === 'pomodoro') this.timerMode = snap.timerMode;
+    if (Number.isFinite(snap.lastTick)) this.lastTick = snap.lastTick;
+    if (snap.stopwatch) Object.assign(this.stopwatch, snap.stopwatch);
+    if (snap.pomodoro) Object.assign(this.pomodoro, snap.pomodoro);
   }
 
   /** Mantıksal durum (durum makinesi). */
@@ -82,10 +102,21 @@ export class AssistantEngine {
    * @param {number} idleSeconds klavye/fare kullanılmayan süre
    */
   tick(input, idleSeconds, now) {
+    // Boşluk: Mac uyudu ya da uygulama kapalıydı. Çalışan kronometre son tick anında molaya alınır,
+    // aradaki süre sayılmaz. Boşluk otomatik kapanma süresini de aştıysa aşağıdaki tick oturumu kaydedip kapatır.
+    const gapLimit = this.behavior.stopwatch.pauseOnGapSeconds ?? 0;
+    let pausedForGap = false;
+    if (gapLimit > 0 && now - this.lastTick > gapLimit && this.stopwatch.isRunning) {
+      this.stopwatch.pause(this.lastTick);
+      pausedForGap = true;
+    }
+    this.lastTick = now;
+
     const events = [
       ...this.#timerEvents(this.pomodoro.tick(now), now),
       ...this.#timerEvents(this.stopwatch.tick(now), now),
     ];
+    if (pausedForGap && this.stopwatch.isActive) events.push(say('gapPaused'));
 
     this.activity = this.stateFor(input);
     const prev = this.machine.current;
