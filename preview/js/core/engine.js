@@ -157,9 +157,12 @@ export class AssistantEngine {
         case 'started': out.push(say('stopwatchStart')); break;
         case 'stopped': {
           const recorded = this.#record(ev.session);
-          if (recorded.length === 0) break; // 0 saniyelik oturum: kaydedilmez, "kaydedildi" de denmez
+          out.push(...recorded);
+          // 0 saniyelik oturum kaydedilmez; kısa oturum (quietUnderSeconds altı) kaydedilir ama sessizce.
+          const quiet = this.behavior.stopwatch.quietUnderSeconds ?? 60;
+          if (recorded.length === 0 || ev.session.focusedSeconds < quiet) break;
           const minutes = Math.floor(ev.session.focusedSeconds / 60);
-          out.push(...recorded, notify('sessionSaved', { minutes }), say('stopwatchStop', { minutes }));
+          out.push(notify('sessionSaved', { minutes }), say('stopwatchStop', { minutes }));
           break;
         }
         case 'autoStopped': out.push(...this.#record(ev.session), say('autoStopped')); break;

@@ -61,6 +61,7 @@ func runScenario(_ spec: ScenarioSpec, _ s: ScenarioSpec.Scenario, file: StaticS
             case ("stopwatch", "pauseOnGapSeconds"): behavior.stopwatch.pauseOnGapSeconds = v
             case ("stopwatch", "breakReminderMinutes"): behavior.stopwatch.breakReminderMinutes = v
             case ("stopwatch", "autoStopPausedMinutes"): behavior.stopwatch.autoStopPausedMinutes = v
+            case ("stopwatch", "quietUnderSeconds"): behavior.stopwatch.quietUnderSeconds = v
             default: XCTFail("\(s.name): desteklenmeyen ayar \(section).\(key)", file: file, line: line)
             }
         }

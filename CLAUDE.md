@@ -25,9 +25,7 @@ Uygulamayı kullanacak kişi **eczacılık öğrencisi**, kod yazmıyor. Ders ç
 
 **Sıradaki adım:** `app/` altında macOS uygulaması (AppKit/SwiftUI katmanı). Henüz hiç yazılmadı ve yalnızca Mac'te derlenebiliyor. Kurulum adımları `app/README.md`'de, teknik notlar aşağıdaki "Mac'te yapılacaklar" bölümünde. Mac'e geçince ilk iş `cd core && swift test` ile çekirdeğin orada da geçtiğini doğrulamak.
 
-**Açık not:** 1 dakikanın altındaki bir kronometre oturumu kaydediliyor ama karakter "0 dakika çalıştın" diyor. Kısa oturumların kaydedilip kaydedilmeyeceğine ve ne söyleneceğine karar verilmedi.
 
-**Açık not:** 1 dakikanın altındaki bir kronometre oturumu kaydediliyor ama karakter "0 dakika çalıştın" diyor. Kısa oturumların kaydedilip kaydedilmeyeceğine ve ne söyleneceğine karar verilmedi.
 
 ## Temel kararlar
 
@@ -82,7 +80,7 @@ app/             (Mac'te) Xcode projesi, AssistantCore'u yerel paket olarak kull
   3. Durum değişimi (uyanınca `wake`).
   4. Hatırlatıcılar: sınav geri sayımı (günde bir, uyurken değil), uzun aktivite, kişisel cümle.
 
-  0 saniyelik oturum kaydedilmez ve onun için bildirim de çıkmaz.
+  0 saniyelik oturum kaydedilmez. `stopwatch.quietUnderSeconds`'tan (60 sn) kısa oturum kaydedilir ama karakter bir şey demez, bildirim de çıkmaz.
 - **Boşluk kuralı:** Tick'ler arası boşluk `stopwatch.pauseOnGapSeconds`'u (120 sn) aşarsa, yani Mac uyuduysa ya da uygulama kapalıysa, çalışan kronometre son tick anında molaya alınır ve aradaki süre sayılmaz. Boşluk 30 dk'yı da aşarsa oturum kaydedilip kapanır.
 - **Sınav geri sayımı:** En yakın sınav `exams.remindWithinDays` (30) gün içindeyse günde bir kez `examCountdown`, `examTomorrow` ya da `examToday` söylenir. Gün farkı "yyyy-aa-gg" tarihleri üzerinden tamsayı aritmetiğiyle hesaplanır, saat diliminden etkilenmez. Hangi günde söylendiği snapshot'a yazılır, aynı gün yeniden açılışta tekrar edilmez.
 

@@ -13,11 +13,14 @@ public struct StopwatchConfig: Codable, Sendable, Equatable {
     /// Motor: tick'ler arası bu kadar saniyeden uzun boşlukta (Mac uyudu / uygulama kapalıydı)
     /// çalışan kronometreyi son tick anında molaya alır. nil ya da 0 → kapalı.
     public var pauseOnGapSeconds: Double?
+    /// Motor: bundan kısa oturumlar kaydedilir ama karakter bir şey demez, bildirim de çıkmaz. nil → 60.
+    public var quietUnderSeconds: Double?
 
-    public init(breakReminderMinutes: Double = 50, autoStopPausedMinutes: Double = 30, pauseOnGapSeconds: Double? = 120) {
+    public init(breakReminderMinutes: Double = 50, autoStopPausedMinutes: Double = 30, pauseOnGapSeconds: Double? = 120, quietUnderSeconds: Double? = 60) {
         self.breakReminderMinutes = breakReminderMinutes
         self.autoStopPausedMinutes = autoStopPausedMinutes
         self.pauseOnGapSeconds = pauseOnGapSeconds
+        self.quietUnderSeconds = quietUnderSeconds
     }
 }
 

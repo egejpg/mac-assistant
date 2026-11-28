@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "_comment": "Süreler saniye/dakika. idleSleepSecondsByState: bazı durumlarda uyku eşiği farklı (PDF okurken fare uzun süre kıpırdamayabilir). sleepExemptStates: hiç uyumayan durumlar. defaultTimerMode: 'stopwatch' (kronometre) ya da 'pomodoro'. stopwatch.pauseOnGapSeconds: Mac uyur ya da uygulama kapanırsa (tick'ler arası bu kadar saniyeden uzun boşluk) kronometre son tick anında mola moduna alınır; aradaki süre sayılmaz. exams.remindWithinDays: en yakın sınav bu kadar gün içindeyse karakter günde bir kez geri sayımı söyler.",
+  "_comment": "Süreler saniye/dakika. idleSleepSecondsByState: bazı durumlarda uyku eşiği farklı (PDF okurken fare uzun süre kıpırdamayabilir). sleepExemptStates: hiç uyumayan durumlar. defaultTimerMode: 'stopwatch' (kronometre) ya da 'pomodoro'. stopwatch.pauseOnGapSeconds: Mac uyur ya da uygulama kapanırsa (tick'ler arası bu kadar saniyeden uzun boşluk) kronometre son tick anında mola moduna alınır; aradaki süre sayılmaz. stopwatch.quietUnderSeconds: bundan kısa oturumlar kaydedilir ama karakter bir şey demez, bildirim de çıkmaz. exams.remindWithinDays: en yakın sınav bu kadar gün içindeyse karakter günde bir kez geri sayımı söyler.",
   "switchDelaySeconds": 3,
   "idleSleepSeconds": 300,
   "idleSleepSecondsByState": { "reading": 900, "writing": 600 },
@@ -9,7 +9,8 @@
   "stopwatch": {
     "breakReminderMinutes": 50,
     "autoStopPausedMinutes": 30,
-    "pauseOnGapSeconds": 120
+    "pauseOnGapSeconds": 120,
+    "quietUnderSeconds": 60
   },
   "pomodoro": {
     "focusMinutes": 25,

@@ -44,7 +44,8 @@
     "stopwatch": {
       "breakReminderMinutes": 50,
       "autoStopPausedMinutes": 30,
-      "pauseOnGapSeconds": 0
+      "pauseOnGapSeconds": 0,
+      "quietUnderSeconds": 60
     },
     "pomodoro": {
       "focusMinutes": 25,
@@ -966,6 +967,55 @@
               "say:morning",
               "say:examCountdown(days=10,exam=Farmakoloji)"
             ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "kısa kronometre oturumu kaydedilir ama karakter bir şey demez",
+      "steps": [
+        {
+          "t": 0,
+          "timer": "start"
+        },
+        {
+          "t": 45,
+          "timer": "stop",
+          "expect": {
+            "events": [
+              "session:45"
+            ],
+            "sessions": 1
+          }
+        },
+        {
+          "t": 100,
+          "timer": "start"
+        },
+        {
+          "t": 159,
+          "timer": "stop",
+          "expect": {
+            "events": [
+              "session:59"
+            ],
+            "sessions": 2
+          }
+        },
+        {
+          "t": 200,
+          "timer": "start"
+        },
+        {
+          "t": 260,
+          "timer": "stop",
+          "expect": {
+            "events": [
+              "session:60",
+              "notify:sessionSaved(minutes=1)",
+              "say:stopwatchStop(minutes=1)"
+            ],
+            "sessions": 3
           }
         }
       ]

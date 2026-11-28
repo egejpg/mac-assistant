@@ -210,9 +210,11 @@ public struct AssistantEngine: Sendable {
                 out.append(.say(event: "stopwatchStart", values: [:]))
             case .stopped(let s):
                 let recorded = record(s)
-                guard !recorded.isEmpty else { continue } // 0 saniyelik oturum: kaydedilmez, "kaydedildi" de denmez
-                let minutes = ["minutes": String(Int((s.focusedSeconds / 60).rounded(.down)))]
                 out += recorded
+                // 0 saniyelik oturum kaydedilmez; kısa oturum (quietUnderSeconds altı) kaydedilir ama sessizce.
+                let quiet = behavior.stopwatch.quietUnderSeconds ?? 60
+                guard !recorded.isEmpty, s.focusedSeconds >= quiet else { continue }
+                let minutes = ["minutes": String(Int((s.focusedSeconds / 60).rounded(.down)))]
                 out.append(.notify(kind: "sessionSaved", values: minutes))
                 out.append(.say(event: "stopwatchStop", values: minutes))
             case .autoStopped(let s):
