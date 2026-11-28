@@ -15,7 +15,17 @@ Karakter 8 durumda görünüyor. Her durumun kendine ait kısa bir döngü anima
 
 Süreler `config/animations.json` içinde `durationsMs` olarak tutulur.
 
-**Sonraya kalan:** Ayakta duran (`neutral`, `focus`) ve oturan durumlar arasında bir oturma/kalkma geçiş animasyonu. Gerekirse ayrıca çizilecek.
+## Geçiş bulutu
+
+| Klasör | Ne zaman | Kare | Kare süreleri (ms) | Durum |
+|---|---|---|---|---|
+| `transition/` | Ayakta (`neutral`, `focus`) ↔ oturma (diğer altısı) geçişinde | 4 | 70 / 110 / 100 / 90, bir kez | ✅ eklendi |
+
+Bu bir durum değil, karakterin **üstüne** çizilen bir efekt. `config/animations.json`'da `states` altında değil, ayrı bir `transition` anahtarı altında tutuluyor.
+
+- 1. kare eski pozun üstünde görünür. Poz 2. karenin başında yeni duruma döner. 3. ve 4. kare yeni pozun üstünde görünür. Bulut bitince yeni durumun animasyonu normal şekilde devam eder.
+- Aynı gruptaki durumlar arasında bulut oynamaz, 150 ms'lik solma efekti kullanılır.
+- Bulut sürerken durum yeniden değişirse bulut baştan başlamaz. Önce biter, sonra yeni geçiş oynar.
 
 ## Dosya biçimi
 

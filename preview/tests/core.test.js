@@ -92,3 +92,24 @@ test('neutral: uzun bekleme + hızlı göz kırpma', () => {
   const at = (t) => frameIndex(spec, t, anim.defaultFps);
   assert.deepEqual([0, 2.19, 2.21, 2.3, 2.42, 2.47].map(at), [0, 0, 1, 2, 3, 0]);
 });
+
+test('geçiş bulutu şeridi: genişlik = kare × 128, yükseklik = 128, RGBA, süreler', () => {
+  const tr = anim.transition;
+  assert.ok(tr, "animations.json'da transition anahtarı yok");
+  assert.equal(anim.states.transition, undefined, 'transition bir durum değil, states altında olmamalı');
+  const file = new URL(`assets/${tr.sheet}`, repo);
+  assert.ok(existsSync(file), `${tr.sheet} bulunamadı`);
+  const png = readFileSync(file);
+  assert.equal(png.subarray(1, 4).toString('latin1'), 'PNG');
+  assert.equal(png.readUInt32BE(16), tr.frames * FRAME, 'genişlik');
+  assert.equal(png.readUInt32BE(20), FRAME, 'yükseklik');
+  assert.equal(png[25], 6, 'RGBA olmalı');
+  assert.deepEqual(tr.durationsMs, [70, 110, 100, 90]);
+  assert.equal(tr.durationsMs.length, tr.frames);
+  assert.ok(tr.swapAtFrame > 0 && tr.swapAtFrame < tr.frames, 'swapAtFrame aralık dışında');
+});
+
+test('her durum tam olarak bir duruş grubunda', () => {
+  const groups = Object.values(anim.transition.postures).flat();
+  assert.deepEqual([...groups].sort(), [...ALL_STATES].sort());
+});

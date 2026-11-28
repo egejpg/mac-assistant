@@ -6,6 +6,7 @@ import { createMapper } from '../js/core/mapper.js';
 import { StateMachine } from '../js/core/stateMachine.js';
 import { PomodoroTimer } from '../js/core/pomodoro.js';
 import { Stopwatch } from '../js/core/stopwatch.js';
+import { TransitionPlayer } from '../js/core/transition.js';
 
 const repo = new URL('../../', import.meta.url);
 const json = (rel) => JSON.parse(readFileSync(new URL(rel, repo), 'utf8'));
@@ -15,6 +16,7 @@ const mapperCases = json('spec/mapper-cases.json');
 const smCases = json('spec/state-machine-cases.json');
 const pomoCases = json('spec/pomodoro-cases.json');
 const swCases = json('spec/stopwatch-cases.json');
+const trCases = json('spec/transition-cases.json');
 
 const stateFor = createMapper(mapping);
 for (const c of mapperCases.cases) {
@@ -76,6 +78,22 @@ for (const s of swCases.scenarios) {
         assert.ok(session, `${at} session missing`);
         assert.deepEqual(session, e.session, `${at} session`);
       }
+    }
+  });
+}
+
+for (const s of trCases.scenarios) {
+  test(`transition: ${s.name}`, () => {
+    const player = new TransitionPlayer(trCases.config, s.initial, 0);
+    for (const step of s.steps) {
+      const view = player.update(step.state, step.t / 1000);
+      const e = step.expect;
+      if (!e) continue;
+      const at = `t=${step.t}ms → ${step.state}`;
+      if ('pose' in e) assert.equal(view.pose, e.pose, `${at} pose`);
+      if ('poseSince' in e) assert.ok(Math.abs(view.poseSince * 1000 - e.poseSince) < 1e-6, `${at} poseSince ${view.poseSince * 1000} ≠ ${e.poseSince}`);
+      if ('overlay' in e) assert.equal(view.overlayFrame, e.overlay, `${at} overlay`);
+      if ('fade' in e) assert.equal(view.fade, e.fade, `${at} fade`);
     }
   });
 }

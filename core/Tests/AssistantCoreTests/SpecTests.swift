@@ -123,6 +123,56 @@ final class SpecTests: XCTestCase {
         }
     }
 
+    // MARK: Transition
+
+    private struct TransitionCases: Decodable {
+        struct Expect: Decodable {
+            var pose: ActivityState?
+            var poseSince: Double?
+            var overlay: Int??
+            var fade: Bool?
+
+            private enum CodingKeys: String, CodingKey { case pose, poseSince, overlay, fade }
+            init(from decoder: Decoder) throws {
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                pose = try c.decodeIfPresent(ActivityState.self, forKey: .pose)
+                poseSince = try c.decodeIfPresent(Double.self, forKey: .poseSince)
+                fade = try c.decodeIfPresent(Bool.self, forKey: .fade)
+                // "overlay": null (bulut yok) ile anahtarın hiç olmamasını ayır.
+                overlay = c.contains(.overlay) ? .some(try c.decodeIfPresent(Int.self, forKey: .overlay)) : .none
+            }
+        }
+        struct Step: Decodable {
+            var t: Double
+            var state: ActivityState
+            var expect: Expect?
+        }
+        struct Scenario: Decodable {
+            var name: String
+            var initial: ActivityState
+            var steps: [Step]
+        }
+        var config: TransitionConfig
+        var scenarios: [Scenario]
+    }
+
+    func testTransitionScenarios() throws {
+        let spec = try Repo.decode(TransitionCases.self, "spec/transition-cases.json")
+        XCTAssertFalse(spec.scenarios.isEmpty)
+        for s in spec.scenarios {
+            var player = TransitionPlayer(config: spec.config, initial: s.initial, now: 0)
+            for step in s.steps {
+                let view = player.update(target: step.state, now: step.t / 1000)
+                guard let e = step.expect else { continue }
+                let label = "\(s.name) @ t=\(step.t)ms → \(step.state.rawValue)"
+                if let pose = e.pose { XCTAssertEqual(view.pose, pose, "\(label) pose") }
+                if let since = e.poseSince { XCTAssertEqual(view.poseSince * 1000, since, accuracy: 1e-6, "\(label) poseSince") }
+                if case .some(let overlay) = e.overlay { XCTAssertEqual(view.overlayFrame, overlay, "\(label) overlay") }
+                if let fade = e.fade { XCTAssertEqual(view.fade, fade, "\(label) fade") }
+            }
+        }
+    }
+
     // MARK: Stopwatch
 
     private struct StopwatchCases: Decodable {

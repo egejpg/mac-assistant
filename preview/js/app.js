@@ -5,6 +5,7 @@ import { ACTIVITY_STATES, StateMachine } from './core/stateMachine.js';
 import { PomodoroTimer } from './core/pomodoro.js';
 import { Stopwatch } from './core/stopwatch.js';
 import { frameIndex } from './core/animation.js';
+import { TransitionPlayer } from './core/transition.js';
 import { dayKey, heatmapDays, dailyMinutes } from './core/focusLog.js';
 import { greetingEvent, pickMessage } from './core/messages.js';
 
@@ -133,6 +134,13 @@ for (const [state, spec] of Object.entries(anim.states)) {
   img.onload = () => { sheets[state] = img; };
   img.src = `../assets/${spec.sheet}`;
 }
+/** Ayakta ↔ oturma geçiş bulutu (karakterin üstüne çizilir). */
+let transitionSheet = null;
+if (anim.transition?.sheet) {
+  const img = new Image();
+  img.onload = () => { transitionSheet = img; };
+  img.src = `../assets/${anim.transition.sheet}`;
+}
 
 function shade(hex, amount) {
   const n = parseInt(hex.slice(1), 16);
@@ -197,20 +205,26 @@ function drawPlaceholder(state, spec, i) {
 }
 
 let realClock = 0;
-let stateStartedReal = 0;
-function drawCharacter(state) {
-  const spec = anim.states[state];
-  const i = frameIndex(spec, realClock - stateStartedReal, anim.defaultFps);
+/** @param {{pose: string, poseSince: number, overlayFrame: number|null}} view */
+function drawCharacter(view) {
+  const { pose, poseSince, overlayFrame } = view;
+  const spec = anim.states[pose];
+  const i = frameIndex(spec, realClock - poseSince, anim.defaultFps);
+  const fw = anim.frameWidth, fh = anim.frameHeight;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const sheet = sheets[state];
+  const sheet = sheets[pose];
   if (sheet) {
-    ctx.drawImage(sheet, i * anim.frameWidth, 0, anim.frameWidth, anim.frameHeight, 0, 0, anim.frameWidth, anim.frameHeight);
+    ctx.drawImage(sheet, i * fw, 0, fw, fh, 0, 0, fw, fh);
   } else {
     // Yer tutucu 64×64 ızgarada çizilir; kare boyutuna ölçeklenir.
     ctx.save();
-    ctx.scale(anim.frameWidth / 64, anim.frameHeight / 64);
-    drawPlaceholder(state, spec, i);
+    ctx.scale(fw / 64, fh / 64);
+    drawPlaceholder(pose, spec, i);
     ctx.restore();
+  }
+  // Geçiş bulutu pozun ÜSTÜNE.
+  if (overlayFrame !== null && transitionSheet) {
+    ctx.drawImage(transitionSheet, overlayFrame * fw, 0, fw, fh, 0, 0, fw, fh);
   }
 }
 
@@ -525,9 +539,11 @@ let stretch = { state: machine.current, since: sim.now, reminded: false };
 let lastChatter = sim.now;
 const LONG_ACTIVITY_STATES = new Set(['reading', 'writing']);
 
+// Mantıksal durum (durum makinesi) → ekrandaki poz. Animasyon gerçek zamanla oynar (simülasyon hızından bağımsız).
+const player = new TransitionPlayer(anim.transition, machine.current, 0);
+
+/** Mantıksal durum değişti: mesajlar ve hatırlatıcılar. Görsel geçiş TransitionPlayer'da. */
 function onStateChange(prev, next) {
-  stateStartedReal = realClock;
-  canvas.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: anim.transitionMs, easing: 'ease-out' });
   if (prev === 'sleeping') say('wake');
   stretch = { state: next, since: sim.now, reminded: false };
 }
@@ -546,7 +562,7 @@ function checkReminders(state) {
 
 // ---------- Ana döngü ----------
 const dbg = {
-  activity: $('#dbg-activity'), target: $('#dbg-target'), current: $('#dbg-current'), pending: $('#dbg-pending'),
+  activity: $('#dbg-activity'), target: $('#dbg-target'), current: $('#dbg-current'), pose: $('#dbg-pose'), pending: $('#dbg-pending'),
   idle: $('#idle-readout'), mbState: $('#mb-state'), mbClock: $('#mb-clock'),
 };
 
@@ -569,11 +585,17 @@ function frame(ts) {
   if (state !== prev) onStateChange(prev, state);
   checkReminders(state);
 
-  drawCharacter(state);
+  const view = player.update(state, realClock);
+  // Aynı duruş grubunda bulut yok: kısa solma efekti.
+  if (view.fade) canvas.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: anim.transitionMs, easing: 'ease-out' });
+  drawCharacter(view);
 
   setText(dbg.activity, stateText(activity));
   setText(dbg.target, stateText(machine.target(input)));
   setText(dbg.current, stateText(state));
+  setText(dbg.pose, view.overlayFrame !== null
+    ? `${stateText(view.pose)} · ☁️ ${view.overlayFrame + 1}/${anim.transition.frames}`
+    : stateText(view.pose));
   setText(dbg.pending, machine.pending
     ? `${stateText(machine.pending.state)} (${Math.max(0, behavior.switchDelaySeconds - (sim.now - machine.pending.since)).toFixed(1)} sn)`
     : '—');

@@ -41,6 +41,28 @@ final class ConfigTests: XCTestCase {
         }
     }
 
+    /// Geçiş bulutu: durumlardan ayrı "transition" anahtarı, genişlik = kare × 128, yükseklik = 128, RGBA.
+    func testTransitionSheetMatchesConfig() throws {
+        let frame = 128
+        let anim = try Repo.decode(AnimationConfig.self, "config/animations.json")
+        XCTAssertNil(anim.states["transition"], "transition bir durum değil")
+        let tr = try XCTUnwrap(anim.transition, "animations.json'da transition yok")
+        let sheet = try XCTUnwrap(tr.sheet)
+        let url = Repo.url("assets/\(sheet)")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path), "\(sheet) bulunamadı")
+        let png = [UInt8](try Data(contentsOf: url))
+        func be32(_ i: Int) -> Int { png[i..<i + 4].reduce(0) { $0 << 8 | Int($1) } }
+        XCTAssertEqual(be32(16), tr.frames * frame, "genişlik")
+        XCTAssertEqual(be32(20), frame, "yükseklik")
+        XCTAssertEqual(png[25], 6, "RGBA olmalı")
+        XCTAssertEqual(tr.durationsMs, [70, 110, 100, 90])
+        XCTAssertTrue((1..<tr.frames).contains(tr.swapAtFrame))
+        // Her durum tam olarak bir duruş grubunda.
+        let grouped = tr.postures.values.flatMap { $0 }
+        XCTAssertEqual(grouped.count, ActivityState.allCases.count)
+        XCTAssertEqual(Set(grouped), Set(ActivityState.allCases))
+    }
+
     func testNeutralBlinkTiming() throws {
         let anim = try Repo.decode(AnimationConfig.self, "config/animations.json")
         let spec = try XCTUnwrap(anim.spec(for: .neutral))

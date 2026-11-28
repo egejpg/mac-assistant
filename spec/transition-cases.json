@@ -1,0 +1,91 @@
+{
+  "_comment": "Geçiş oynatıcısı senaryoları. t milisaniye. Her adımda o anki hedef durum (state) verilir. Bulut: 70/110/100/90 ms, poz 2. karenin başında (t0+70) döner, bulut t0+370'te biter. Sınır anlarından 1 ms uzak duruluyor. expect: pose, poseSince (ms), overlay (bulut karesi, 0'dan; null = bulut yok), fade (bu adımda solma efektli geçiş oldu mu). initial varsayılan t=0'da.",
+  "config": {
+    "frames": 4,
+    "durationsMs": [70, 110, 100, 90],
+    "swapAtFrame": 1,
+    "postures": {
+      "standing": ["neutral", "focus"],
+      "sitting": ["reading", "writing", "break", "watching", "listening", "sleeping"]
+    }
+  },
+  "scenarios": [
+    {
+      "name": "aynı duruş grubunda bulut yok, solma efektiyle anında geçer",
+      "initial": "reading",
+      "steps": [
+        { "t": 1000, "state": "writing", "expect": { "pose": "writing", "poseSince": 1000, "overlay": null, "fade": true } },
+        { "t": 1001, "state": "writing", "expect": { "pose": "writing", "overlay": null, "fade": false } }
+      ]
+    },
+    {
+      "name": "ayaktan oturmaya: 1. kare eski pozda, 2. karede poz döner, sonra normal animasyon",
+      "initial": "neutral",
+      "steps": [
+        { "t": 1000, "state": "reading", "expect": { "pose": "neutral", "overlay": 0, "fade": false } },
+        { "t": 1069, "state": "reading", "expect": { "pose": "neutral", "overlay": 0 } },
+        { "t": 1071, "state": "reading", "expect": { "pose": "reading", "poseSince": 1070, "overlay": 1 } },
+        { "t": 1181, "state": "reading", "expect": { "pose": "reading", "overlay": 2 } },
+        { "t": 1281, "state": "reading", "expect": { "pose": "reading", "overlay": 3 } },
+        { "t": 1369, "state": "reading", "expect": { "pose": "reading", "overlay": 3 } },
+        { "t": 1371, "state": "reading", "expect": { "pose": "reading", "poseSince": 1070, "overlay": null, "fade": false } }
+      ]
+    },
+    {
+      "name": "oturmadan ayağa: aynı kurallar",
+      "initial": "break",
+      "steps": [
+        { "t": 0, "state": "focus", "expect": { "pose": "break", "overlay": 0 } },
+        { "t": 71, "state": "focus", "expect": { "pose": "focus", "poseSince": 70, "overlay": 1 } },
+        { "t": 371, "state": "focus", "expect": { "pose": "focus", "overlay": null } }
+      ]
+    },
+    {
+      "name": "bulut sürerken durum değişirse baştan başlamaz; bitince yeni geçiş oynar",
+      "initial": "neutral",
+      "steps": [
+        { "t": 0, "state": "reading", "expect": { "pose": "neutral", "overlay": 0 } },
+        { "t": 100, "state": "focus", "expect": { "pose": "reading", "poseSince": 70, "overlay": 1 } },
+        { "t": 200, "state": "focus", "expect": { "pose": "reading", "overlay": 2 } },
+        { "t": 371, "state": "focus", "expect": { "pose": "reading", "overlay": 0 } },
+        { "t": 441, "state": "focus", "expect": { "pose": "focus", "poseSince": 440, "overlay": 1 } },
+        { "t": 741, "state": "focus", "expect": { "pose": "focus", "overlay": null } }
+      ]
+    },
+    {
+      "name": "1. karede eski poza geri dönülse de bulut hedefine gider, sonra geri geçer",
+      "initial": "neutral",
+      "steps": [
+        { "t": 0, "state": "reading", "expect": { "pose": "neutral", "overlay": 0 } },
+        { "t": 50, "state": "neutral", "expect": { "pose": "neutral", "overlay": 0 } },
+        { "t": 100, "state": "neutral", "expect": { "pose": "reading", "overlay": 1 } },
+        { "t": 371, "state": "neutral", "expect": { "pose": "reading", "overlay": 0 } },
+        { "t": 441, "state": "neutral", "expect": { "pose": "neutral", "poseSince": 440, "overlay": 1 } }
+      ]
+    },
+    {
+      "name": "bulut sürerken aynı gruptan başka bir duruma geçilirse bulut bitince solmayla geçer",
+      "initial": "neutral",
+      "steps": [
+        { "t": 0, "state": "reading" },
+        { "t": 200, "state": "writing", "expect": { "pose": "reading", "overlay": 2, "fade": false } },
+        { "t": 371, "state": "writing", "expect": { "pose": "writing", "poseSince": 370, "overlay": null, "fade": true } }
+      ]
+    },
+    {
+      "name": "uzun bir aradan sonra (sekme gizliydi) bulut tamamlanmış sayılır",
+      "initial": "neutral",
+      "steps": [
+        { "t": 0, "state": "reading" },
+        { "t": 5000, "state": "reading", "expect": { "pose": "reading", "poseSince": 70, "overlay": null } }
+      ]
+    },
+    {
+      "name": "değişiklik yoksa hiçbir şey olmaz",
+      "initial": "focus",
+      "steps": [
+        { "t": 0, "state": "focus", "expect": { "pose": "focus", "poseSince": 0, "overlay": null, "fade": false } }
+      ]
+    }
+  ]
+}

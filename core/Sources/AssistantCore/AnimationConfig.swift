@@ -9,6 +9,8 @@ public struct AnimationConfig: Codable, Sendable, Equatable {
     public var defaultFps: Double
     public var transitionMs: Double
     public var states: [String: AnimationSpec]
+    /// Ayakta ↔ oturma geçiş bulutu (durumlardan ayrı).
+    public var transition: TransitionConfig?
 
     public func spec(for state: ActivityState) -> AnimationSpec? {
         states[state.rawValue]

@@ -15,5 +15,16 @@
     "break":     { "sheet": "sprites/break/sheet.png",     "frames": 6, "durationsMs": [600, 700, 500, 300, 900, 300], "loop": true, "placeholder": { "color": "#2bb3c0", "icon": "☕" } },
     "sleeping":  { "sheet": "sprites/sleeping/sheet.png",  "frames": 4, "durationsMs": [700, 700, 900, 700], "loop": true, "placeholder": { "color": "#6b7280", "icon": "💤" } },
     "neutral":   { "sheet": "sprites/neutral/sheet.png",   "frames": 4, "durationsMs": [2200, 70, 120, 70], "loop": true, "placeholder": { "color": "#8a9bb0", "icon": "🙂" } }
+  },
+  "transition": {
+    "_comment": "Ayakta ↔ oturma geçişinde karakterin ÜSTÜNE çizilen bulut. Bir kez oynar. swapAtFrame: poz bu karenin başında yeni duruma döner (0'dan sayılır; 1 = 2. kare). Aynı duruş grubundaki geçişlerde bulut yok, transitionMs'lik solma efekti kullanılır.",
+    "sheet": "sprites/transition/sheet.png",
+    "frames": 4,
+    "durationsMs": [70, 110, 100, 90],
+    "swapAtFrame": 1,
+    "postures": {
+      "standing": ["neutral", "focus"],
+      "sitting": ["reading", "writing", "break", "watching", "listening", "sleeping"]
+    }
   }
 }
