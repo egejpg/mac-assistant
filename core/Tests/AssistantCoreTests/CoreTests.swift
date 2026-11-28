@@ -17,6 +17,28 @@ final class ConfigTests: XCTestCase {
         }
     }
 
+    /// Eklenmiş sprite şeritleri ayardaki kare boyutu ve sayısıyla uyuşmalı (henüz çizilmeyenler atlanır).
+    func testSpriteSheetsMatchConfig() throws {
+        let anim = try Repo.decode(AnimationConfig.self, "config/animations.json")
+        for (state, spec) in anim.states {
+            let url = Repo.url("assets/\(spec.sheet)")
+            guard FileManager.default.fileExists(atPath: url.path) else { continue }
+            let png = [UInt8](try Data(contentsOf: url))
+            XCTAssertEqual(Array(png[1..<4]), Array("PNG".utf8), "\(state): PNG değil")
+            func be32(_ i: Int) -> Int { png[i..<i + 4].reduce(0) { $0 << 8 | Int($1) } }
+            XCTAssertEqual(be32(16), spec.frames * anim.frameWidth, "\(state): genişlik")
+            XCTAssertEqual(be32(20), anim.frameHeight, "\(state): yükseklik")
+            XCTAssertEqual(png[25], 6, "\(state): RGBA olmalı")
+            if let d = spec.durationsMs { XCTAssertEqual(d.count, spec.frames, "\(state): durationsMs uzunluğu") }
+        }
+    }
+
+    func testNeutralBlinkTiming() throws {
+        let anim = try Repo.decode(AnimationConfig.self, "config/animations.json")
+        let spec = try XCTUnwrap(anim.spec(for: .neutral))
+        XCTAssertEqual([0, 2.19, 2.21, 2.3, 2.42, 2.47].map { spec.frameIndex(at: $0, defaultFps: anim.defaultFps) }, [0, 0, 1, 2, 3, 0])
+    }
+
     func testEveryGreetingEventHasMessages() throws {
         let messages = try Repo.decode(MessagesConfig.self, "config/messages.json")
         let required = ["morning", "afternoon", "evening", "lateNight",

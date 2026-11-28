@@ -203,8 +203,15 @@ function drawCharacter(state) {
   const i = frameIndex(spec, realClock - stateStartedReal, anim.defaultFps);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const sheet = sheets[state];
-  if (sheet) ctx.drawImage(sheet, i * anim.frameWidth, 0, anim.frameWidth, anim.frameHeight, 0, 0, anim.frameWidth, anim.frameHeight);
-  else drawPlaceholder(state, spec, i);
+  if (sheet) {
+    ctx.drawImage(sheet, i * anim.frameWidth, 0, anim.frameWidth, anim.frameHeight, 0, 0, anim.frameWidth, anim.frameHeight);
+  } else {
+    // Yer tutucu 64×64 ızgarada çizilir; kare boyutuna ölçeklenir.
+    ctx.save();
+    ctx.scale(anim.frameWidth / 64, anim.frameHeight / 64);
+    drawPlaceholder(state, spec, i);
+    ctx.restore();
+  }
 }
 
 // ---------- Sürükleme, kilit, konum ----------

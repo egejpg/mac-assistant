@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { frameIndex } from '../js/core/animation.js';
 import { dailyMinutes, heatmapDays, levelForMinutes } from '../js/core/focusLog.js';
 import { greetingEvent, pickMessage } from '../js/core/messages.js';
@@ -55,4 +56,28 @@ test('pickMessage', () => {
   assert.equal(pickMessage(config, 't', { minutes: 52 }), '52 dk, {missing}');
   assert.equal(pickMessage(config, 'empty'), null);
   assert.equal(pickMessage(config, 'missing'), null);
+});
+
+// ---- config/animations.json ve eklenmiş sprite şeritleri ----
+const repo = new URL('../../', import.meta.url);
+const anim = JSON.parse(readFileSync(new URL('config/animations.json', repo), 'utf8'));
+
+test('eklenen sprite şeritleri ayardaki boyutlarla uyumlu', () => {
+  for (const [state, spec] of Object.entries(anim.states)) {
+    const file = new URL(`assets/${spec.sheet}`, repo);
+    if (!existsSync(file)) continue; // henüz çizilmedi
+    const png = readFileSync(file);
+    assert.equal(png.subarray(1, 4).toString('latin1'), 'PNG', `${state}: PNG değil`);
+    const width = png.readUInt32BE(16), height = png.readUInt32BE(20);
+    assert.equal(width, spec.frames * anim.frameWidth, `${state}: genişlik ${width}, beklenen ${spec.frames}×${anim.frameWidth}`);
+    assert.equal(height, anim.frameHeight, `${state}: yükseklik ${height}, beklenen ${anim.frameHeight}`);
+    assert.equal(png[25], 6, `${state}: şeffaflık için RGBA olmalı`);
+    if (spec.durationsMs) assert.equal(spec.durationsMs.length, spec.frames, `${state}: durationsMs uzunluğu`);
+  }
+});
+
+test('neutral: uzun bekleme + hızlı göz kırpma', () => {
+  const spec = anim.states.neutral;
+  const at = (t) => frameIndex(spec, t, anim.defaultFps);
+  assert.deepEqual([0, 2.19, 2.21, 2.3, 2.42, 2.47].map(at), [0, 0, 1, 2, 3, 0]);
 });
