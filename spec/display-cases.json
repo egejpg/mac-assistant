@@ -1,0 +1,84 @@
+{
+  "_comment": "Ekran yazıları (timerView) ve süre biçimleri. Senaryo adımları engine-cases.json ile aynı türdedir; ek olarak {view: true} adımı o andaki görünümü kontrol eder (tick atmadan). Düğmeler 'etiket|on' ya da 'etiket|off'. menuBar: null = menü çubuğunda süre yok.",
+  "ui": {
+    "stopwatch": {
+      "ready": "Hazır", "running": "Çalışıyor", "paused": "Molada",
+      "start": "Başlat", "resume": "Devam et", "pause": "Mola ver", "stop": "Bitir",
+      "meta": "{reminder} dk'da bir mola önerir · {autoStop} dk molada kalırsa kapanır",
+      "menuBar": "⏱ {time}"
+    },
+    "pomodoro": {
+      "idle": "Hazır", "focus": "Odak", "shortBreak": "Kısa mola", "longBreak": "Uzun mola", "pausedSuffix": " · duraklatıldı",
+      "start": "Başlat", "skipBreak": "Molayı atla", "pause": "Duraklat", "resume": "Devam", "stop": "Durdur",
+      "meta": "{focus}/{short} dk · her {every} odakta {long} dk · tamamlanan: {done}",
+      "menuBar": "🍅 {time}"
+    },
+    "summary": "Bugün {today} · bu hafta {week} · {sessions} oturum",
+    "minutes": "{m} dk",
+    "hours": "{h} sa",
+    "hoursMinutes": "{h} sa {m} dk"
+  },
+  "formats": {
+    "elapsed": [[0, "00:00"], [59.9, "00:59"], [60, "01:00"], [3599, "59:59"], [3600, "1:00:00"], [3725, "1:02:05"], [36000, "10:00:00"], [-5, "00:00"], [2999.9999999, "50:00"]],
+    "countdown": [[1500, "25:00"], [1499.2, "25:00"], [1499, "24:59"], [0.5, "00:01"], [0, "00:00"], [-3, "00:00"], [1500.0000001, "25:00"]],
+    "minutes": [[0, "0 dk"], [52, "52 dk"], [60, "1 sa"], [135, "2 sa 15 dk"], [59.9, "59 dk"]]
+  },
+  "mapping": {
+    "version": 1, "defaultState": "neutral", "browserDefaultState": "reading",
+    "apps": [], "browsers": [], "sites": []
+  },
+  "behavior": {
+    "version": 1,
+    "switchDelaySeconds": 3,
+    "idleSleepSeconds": 300,
+    "sleepExemptStates": [],
+    "defaultTimerMode": "stopwatch",
+    "stopwatch": { "breakReminderMinutes": 50, "autoStopPausedMinutes": 30, "pauseOnGapSeconds": 0 },
+    "pomodoro": { "focusMinutes": 25, "shortBreakMinutes": 5, "longBreakMinutes": 15, "longBreakEvery": 4 },
+    "reminders": { "longActivityMinutes": 0, "chatterMinutes": 0 }
+  },
+  "scenarios": [
+    {
+      "name": "kronometre: hazır, çalışıyor, molada",
+      "steps": [
+        { "t": 0, "view": true, "expect": { "view": {
+          "phase": "Hazır", "time": "00:00", "menuBar": null, "modeLocked": false,
+          "meta": "50 dk'da bir mola önerir · 30 dk molada kalırsa kapanır",
+          "start": "Başlat|on", "pause": "Mola ver|off", "stop": "Bitir|off" } } },
+        { "t": 0, "timer": "start" },
+        { "t": 3725, "view": true, "expect": { "view": {
+          "phase": "Çalışıyor", "time": "1:02:05", "menuBar": "⏱ 1:02:05", "modeLocked": true,
+          "start": "Devam et|off", "pause": "Mola ver|on", "stop": "Bitir|on" } } },
+        { "t": 3800, "timer": "pause" },
+        { "t": 3900, "view": true, "expect": { "view": {
+          "phase": "Molada", "time": "1:03:20", "menuBar": "⏱ 1:03:20",
+          "start": "Devam et|on", "pause": "Mola ver|off", "stop": "Bitir|on" } } },
+        { "t": 3900, "timer": "stop" },
+        { "t": 3900, "view": true, "expect": { "view": { "phase": "Hazır", "time": "00:00", "menuBar": null, "modeLocked": false } } }
+      ]
+    },
+    {
+      "name": "pomodoro: hazır, odak, duraklatıldı, kısa mola",
+      "steps": [
+        { "t": 0, "mode": "pomodoro" },
+        { "t": 0, "view": true, "expect": { "view": {
+          "phase": "Hazır", "time": "25:00", "menuBar": null, "modeLocked": false,
+          "meta": "25/5 dk · her 4 odakta 15 dk · tamamlanan: 0",
+          "start": "Başlat|on", "pause": "Duraklat|off", "stop": "Durdur|off" } } },
+        { "t": 0, "timer": "start" },
+        { "t": 1, "view": true, "expect": { "view": {
+          "phase": "Odak", "time": "24:59", "menuBar": "🍅 24:59", "modeLocked": true,
+          "start": "Başlat|off", "pause": "Duraklat|on", "stop": "Durdur|on" } } },
+        { "t": 60, "timer": "pause" },
+        { "t": 100, "view": true, "expect": { "view": {
+          "phase": "Odak · duraklatıldı", "time": "24:00", "pause": "Devam|on" } } },
+        { "t": 100, "timer": "resume" },
+        { "t": 1540, "expect": { "state": "break" } },
+        { "t": 1540, "view": true, "expect": { "view": {
+          "phase": "Kısa mola", "time": "05:00", "menuBar": "🍅 05:00",
+          "meta": "25/5 dk · her 4 odakta 15 dk · tamamlanan: 1",
+          "start": "Molayı atla|on", "pause": "Duraklat|on", "stop": "Durdur|on" } } }
+      ]
+    }
+  ]
+}

@@ -4,86 +4,10 @@ import XCTest
 /// spec/engine-cases.json senaryolarını Swift motoruna karşı çalıştırır. JS tarafı (preview/tests/engine.test.js) aynı dosyayı kullanır.
 final class EngineTests: XCTestCase {
 
-    private struct EngineCases: Decodable {
-        struct Expect: Decodable {
-            var events: [String]?
-            var state: ActivityState?
-            var mode: TimerMode?
-            var accepted: Bool?
-            var sessions: Int?
-            var elapsed: Double?
-        }
-        struct Step: Decodable {
-            var t: Double
-            var greet: Int?
-            var timer: TimerCommand?
-            var mode: TimerMode?
-            var app: String?
-            var title: String?
-            var idle: Double?
-            var restart: Bool?
-            var expect: Expect?
-        }
-        struct Scenario: Decodable {
-            var name: String
-            /// Bölüm → alan → değer (ör. "stopwatch": {"pauseOnGapSeconds": 120}).
-            var behavior: [String: [String: Double]]?
-            var steps: [Step]
-        }
-        var mapping: MappingConfig
-        var behavior: BehaviorConfig
-        var scenarios: [Scenario]
-    }
-
     func testEngineScenarios() throws {
-        let spec = try Repo.decode(EngineCases.self, "spec/engine-cases.json")
+        let spec = try Repo.decode(ScenarioSpec.self, "spec/engine-cases.json")
         XCTAssertFalse(spec.scenarios.isEmpty)
-        for s in spec.scenarios {
-            var behavior = spec.behavior
-            for (section, values) in s.behavior ?? [:] {
-                for (key, v) in values {
-                    switch (section, key) {
-                    case ("reminders", "chatterMinutes"): behavior.reminders.chatterMinutes = v
-                    case ("reminders", "longActivityMinutes"): behavior.reminders.longActivityMinutes = v
-                    case ("stopwatch", "pauseOnGapSeconds"): behavior.stopwatch.pauseOnGapSeconds = v
-                    case ("stopwatch", "breakReminderMinutes"): behavior.stopwatch.breakReminderMinutes = v
-                    case ("stopwatch", "autoStopPausedMinutes"): behavior.stopwatch.autoStopPausedMinutes = v
-                    default: XCTFail("\(s.name): desteklenmeyen ayar \(section).\(key)")
-                    }
-                }
-            }
-            var engine = AssistantEngine(mapping: spec.mapping, behavior: behavior, now: at(0))
-            var input = ActivityInput()
-            for step in s.steps {
-                let now = at(step.t)
-                var events: [EngineEvent] = []
-                var accepted: Bool?
-                if step.restart == true {
-                    // Uygulama kapanıp açıldı: kaydedilen durum gerçekten JSON'a yazılıp geri okunur.
-                    let data = try JSONCoding.encoder.encode(engine.snapshot)
-                    let snapshot = try JSONCoding.decoder.decode(EngineSnapshot.self, from: data)
-                    engine = AssistantEngine(mapping: spec.mapping, behavior: behavior, now: now, focusLog: engine.focusLog, snapshot: snapshot)
-                } else if let hour = step.greet {
-                    events = engine.greet(hour: hour)
-                } else if let command = step.timer {
-                    events = engine.timer(command, now: now)
-                } else if let mode = step.mode {
-                    accepted = engine.setTimerMode(mode)
-                } else {
-                    if let app = step.app { input.bundleId = app }
-                    if let title = step.title { input.windowTitle = title }
-                    events = engine.tick(input: input, idleSeconds: step.idle ?? 0, now: now)
-                }
-                guard let e = step.expect else { continue }
-                let label = "\(s.name) @ t=\(step.t)"
-                if let expected = e.events { XCTAssertEqual(events.map(\.specDescription), expected, "\(label) events") }
-                if let state = e.state { XCTAssertEqual(engine.state, state, "\(label) state") }
-                if let mode = e.mode { XCTAssertEqual(engine.timerMode, mode, "\(label) mode") }
-                if let a = e.accepted { XCTAssertEqual(accepted, a, "\(label) accepted") }
-                if let n = e.sessions { XCTAssertEqual(engine.focusLog.sessions.count, n, "\(label) sessions") }
-                if let el = e.elapsed { XCTAssertEqual(engine.stopwatch.elapsed(at: now), el, accuracy: 1e-9, "\(label) elapsed") }
-            }
-        }
+        for s in spec.scenarios { try runScenario(spec, s) }
     }
 
     /// Motorun gönderebileceği her bildirimin metni ve her mesaj olayının cümlesi config'de olmalı.

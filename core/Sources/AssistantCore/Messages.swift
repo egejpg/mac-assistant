@@ -13,11 +13,14 @@ public struct MessagesConfig: Codable, Sendable, Equatable {
     public var events: [String: [String]]
     /// Sistem bildirimleri: tür → başlık/metin (yer tutucular {anahtar}).
     public var notifications: [String: NotificationText]?
+    /// Arayüz metinleri (zamanlayıcı paneli, menü çubuğu, özet).
+    public var ui: UIStrings?
 
-    public init(version: Int, events: [String: [String]], notifications: [String: NotificationText]? = nil) {
+    public init(version: Int, events: [String: [String]], notifications: [String: NotificationText]? = nil, ui: UIStrings? = nil) {
         self.version = version
         self.events = events
         self.notifications = notifications
+        self.ui = ui
     }
 
     /// Bildirim metni, yer tutucuları doldurulmuş olarak.

@@ -21,6 +21,24 @@
     "longActivity":    ["Uzun süredir aynı yerdesin, biraz su iç? 💧", "Gözlerini dinlendirmeyi unutma."],
     "personal":        ["Seninle gurur duyuyorum.", "Bir gün harika bir eczacı olacaksın 💊", "Farmakoloji seni korkutmasın, sen ondan güçlüsün.", "Su içtin mi? Hidrasyon önemli, müstakbel eczacı 💧"]
   },
+  "ui": {
+    "stopwatch": {
+      "ready": "Hazır", "running": "Çalışıyor", "paused": "Molada",
+      "start": "Başlat", "resume": "Devam et", "pause": "Mola ver", "stop": "Bitir",
+      "meta": "{reminder} dk'da bir mola önerir · {autoStop} dk molada kalırsa kapanır",
+      "menuBar": "⏱ {time}"
+    },
+    "pomodoro": {
+      "idle": "Hazır", "focus": "Odak", "shortBreak": "Kısa mola", "longBreak": "Uzun mola", "pausedSuffix": " · duraklatıldı",
+      "start": "Başlat", "skipBreak": "Molayı atla", "pause": "Duraklat", "resume": "Devam", "stop": "Durdur",
+      "meta": "{focus}/{short} dk · her {every} odakta {long} dk · tamamlanan: {done}",
+      "menuBar": "🍅 {time}"
+    },
+    "summary": "Bugün {today} · bu hafta {week} · {sessions} oturum",
+    "minutes": "{m} dk",
+    "hours": "{h} sa",
+    "hoursMinutes": "{h} sa {m} dk"
+  },
   "notifications": {
     "sessionSaved":    { "title": "Oturum kaydedildi", "body": "{minutes} dakika çalıştın." },
     "breakSuggested":  { "title": "Mola zamanı", "body": "{minutes} dakikadır çalışıyorsun." },
