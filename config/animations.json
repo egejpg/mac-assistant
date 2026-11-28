@@ -9,11 +9,11 @@
   "states": {
     "reading":   { "sheet": "sprites/reading/sheet.png",   "frames": 4, "durationsMs": [700, 700, 300, 700], "loop": true, "placeholder": { "color": "#38b28a", "icon": "📚" } },
     "writing":   { "sheet": "sprites/writing/sheet.png",   "frames": 6, "durationsMs": [220, 220, 220, 220, 220, 350], "loop": true, "placeholder": { "color": "#4f8cff", "icon": "✍️" } },
-    "watching":  { "sheet": "sprites/watching/sheet.png",  "frames": 4, "fps": 4, "loop": true, "placeholder": { "color": "#e0574f", "icon": "🎬" } },
-    "listening": { "sheet": "sprites/listening/sheet.png", "frames": 6, "fps": 6, "loop": true, "placeholder": { "color": "#a463f2", "icon": "🎧" } },
-    "focus":     { "sheet": "sprites/focus/sheet.png",     "frames": 4, "fps": 4, "loop": true, "placeholder": { "color": "#f0a020", "icon": "🧪" } },
+    "watching":  { "sheet": "sprites/watching/sheet.png",  "frames": 4, "durationsMs": [400, 300, 600, 900], "loop": true, "placeholder": { "color": "#e0574f", "icon": "🎬" } },
+    "listening": { "sheet": "sprites/listening/sheet.png", "frames": 6, "durationsMs": [250, 250, 250, 250, 250, 250], "loop": true, "placeholder": { "color": "#a463f2", "icon": "🎧" } },
+    "focus":     { "sheet": "sprites/focus/sheet.png",     "frames": 4, "durationsMs": [160, 160, 160, 160], "loop": true, "placeholder": { "color": "#f0a020", "icon": "🧪" } },
     "break":     { "sheet": "sprites/break/sheet.png",     "frames": 6, "durationsMs": [600, 700, 500, 300, 900, 300], "loop": true, "placeholder": { "color": "#2bb3c0", "icon": "☕" } },
-    "sleeping":  { "sheet": "sprites/sleeping/sheet.png",  "frames": 4, "fps": 2, "loop": true, "placeholder": { "color": "#6b7280", "icon": "💤" } },
+    "sleeping":  { "sheet": "sprites/sleeping/sheet.png",  "frames": 4, "durationsMs": [700, 700, 900, 700], "loop": true, "placeholder": { "color": "#6b7280", "icon": "💤" } },
     "neutral":   { "sheet": "sprites/neutral/sheet.png",   "frames": 4, "durationsMs": [2200, 70, 120, 70], "loop": true, "placeholder": { "color": "#8a9bb0", "icon": "🙂" } }
   }
 }

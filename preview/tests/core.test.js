@@ -62,19 +62,30 @@ test('pickMessage', () => {
 const repo = new URL('../../', import.meta.url);
 const anim = JSON.parse(readFileSync(new URL('config/animations.json', repo), 'utf8'));
 
-test('eklenen sprite şeritleri ayardaki boyutlarla uyumlu', () => {
-  for (const [state, spec] of Object.entries(anim.states)) {
+const ALL_STATES = ['reading', 'writing', 'watching', 'listening', 'focus', 'break', 'sleeping', 'neutral'];
+const FRAME = 128;
+
+test('kare boyutu 128×128', () => {
+  assert.equal(anim.frameWidth, FRAME);
+  assert.equal(anim.frameHeight, FRAME);
+});
+
+for (const state of ALL_STATES) {
+  test(`sprite şeridi: ${state} — genişlik = kare × 128, yükseklik = 128, RGBA, süreler`, () => {
+    const spec = anim.states[state];
+    assert.ok(spec, `${state}: animations.json'da yok`);
     const file = new URL(`assets/${spec.sheet}`, repo);
-    if (!existsSync(file)) continue; // henüz çizilmedi
+    assert.ok(existsSync(file), `${state}: ${spec.sheet} bulunamadı`);
     const png = readFileSync(file);
     assert.equal(png.subarray(1, 4).toString('latin1'), 'PNG', `${state}: PNG değil`);
     const width = png.readUInt32BE(16), height = png.readUInt32BE(20);
-    assert.equal(width, spec.frames * anim.frameWidth, `${state}: genişlik ${width}, beklenen ${spec.frames}×${anim.frameWidth}`);
-    assert.equal(height, anim.frameHeight, `${state}: yükseklik ${height}, beklenen ${anim.frameHeight}`);
+    assert.equal(width, spec.frames * FRAME, `${state}: genişlik ${width}, beklenen ${spec.frames}×${FRAME}`);
+    assert.equal(height, FRAME, `${state}: yükseklik ${height}, beklenen ${FRAME}`);
     assert.equal(png[25], 6, `${state}: şeffaflık için RGBA olmalı`);
-    if (spec.durationsMs) assert.equal(spec.durationsMs.length, spec.frames, `${state}: durationsMs uzunluğu`);
-  }
-});
+    assert.ok(Array.isArray(spec.durationsMs), `${state}: durationsMs yok`);
+    assert.equal(spec.durationsMs.length, spec.frames, `${state}: durationsMs uzunluğu kare sayısıyla uyuşmalı`);
+  });
+}
 
 test('neutral: uzun bekleme + hızlı göz kırpma', () => {
   const spec = anim.states.neutral;

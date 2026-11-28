@@ -1,28 +1,21 @@
-# Karakter sprite'ları — çizim rehberi
+# Karakter sprite'ları
 
-Karakter 8 durumda görünüyor. Her durum için kısa bir döngü animasyonu gerekiyor.
+Karakter 8 durumda görünüyor. Her durumun kendine ait kısa bir döngü animasyonu var. **Sekiz durumun hepsi eklendi.**
 
-| Klasör | Ne zaman görünür | Öneri (eczacılık dokunuşu) | Kare |
-|---|---|---|---|
-| `reading/` | PDF, kitap, slayt açık; Safari'de ders sayfası | Elinde kitap ya da kâğıt, gözleri satırlarda, ara sıra sayfa çeviriyor | 4 |
-| `writing/` | Notlar, Word, Goodnotes, Notion, Google Dokümanlar | Defter ve kalem, eli hareket ediyor | 6 |
-| `focus/` | Kronometre çalışırken | Önlük giymiş, havan-dövecek ile bir şey eziyor ya da tüp/şişe karıştırıyor 🧪 | 4 |
-| `break/` | Kronometre duraklatıldığında (mola) | Çay/kahve içiyor, gerinip esniyor ☕ | 6 |
-| `watching/` | YouTube, Netflix, video oynatıcı | Ekrana bakıyor, patlamış mısır | 4 |
-| `listening/` | Spotify, Müzik | Kulaklık takmış, başını sallıyor 🎧 | 6 |
-| `sleeping/` | Bir süre bilgisayara dokunulmadığında | Kitabın ya da masanın üstünde uyukluyor, "z" baloncukları | 4 |
-| `neutral/` | Diğer her şey (Finder, Instagram, WhatsApp…) | Ayakta duruyor, göz kırpıyor | 4 |
+| Klasör | Ne zaman görünür | Duruş | Kare | Kare süreleri (ms) | Durum |
+|---|---|---|---|---|---|
+| `neutral/` | Diğer her şey (Finder, Instagram, WhatsApp…) | Ayakta, göz kırpıyor | 4 | 2200 / 70 / 120 / 70 | ✅ eklendi |
+| `reading/` | PDF, kitap, slayt; Safari'de ders sayfası | Pufta, okuyor, sayfa çeviriyor | 4 | 700 / 700 / 300 / 700 | ✅ eklendi |
+| `writing/` | Notlar, Word, Goodnotes, Notion, Google Dokümanlar | Pufta, not alıyor | 6 | 220 / 220 / 220 / 220 / 220 / 350 | ✅ eklendi |
+| `focus/` | Kronometre çalışırken | Ayakta, önlüklü, havan-dövecek | 4 | 160 / 160 / 160 / 160 | ✅ eklendi |
+| `break/` | Kronometre duraklatıldığında (mola) | Pufta, çay içip esniyor | 6 | 600 / 700 / 500 / 300 / 900 / 300 | ✅ eklendi |
+| `watching/` | YouTube, Netflix, video oynatıcı | Pufta, patlamış mısır | 4 | 400 / 300 / 600 / 900 | ✅ eklendi |
+| `listening/` | Spotify, Müzik | Pufta, kulaklıklı, notalar | 6 | 250 ×6 | ✅ eklendi |
+| `sleeping/` | Bir süre bilgisayara dokunulmadığında | Pufta uyukluyor, "z" baloncukları | 4 | 700 / 700 / 900 / 700 | ✅ eklendi |
 
-Kare sayıları başlangıç önerisi. Daha az ya da fazla çizebilirsin, `config/animations.json` içinden değiştiririm. Kareler eşit sürmek zorunda değil. Örneğin `neutral` için süreler 2200, 70, 120 ve 70 ms: uzun bir bekleme ve ardından hızlı bir göz kırpma.
+Süreler `config/animations.json` içinde `durationsMs` olarak tutulur.
 
-| Klasör | Durum | Kare | Süre |
-|---|---|---|---|
-| `neutral` | ✅ eklendi | 4 | 2200 / 70 / 120 / 70 ms |
-| `reading` | ✅ eklendi | 4 | 700 / 700 / 300 / 700 ms |
-| `writing` | ✅ eklendi | 6 | 220 ×5 / 350 ms |
-| `break` | ✅ eklendi | 6 | 600 / 700 / 500 / 300 / 900 / 300 ms |
-
-**Sonraya kalan:** Ayakta (`neutral`) ve oturan durumlar (`reading`, `writing`, `break`) arasında bir oturma/kalkma geçiş animasyonu. Bütün durumlar çizildikten sonra yapılacak.
+**Sonraya kalan:** Ayakta duran (`neutral`, `focus`) ve oturan durumlar arasında bir oturma/kalkma geçiş animasyonu. Gerekirse ayrıca çizilecek.
 
 ## Dosya biçimi
 
@@ -31,16 +24,17 @@ assets/sprites/<klasör>/sheet.png
 ```
 
 - Her durum için **tek bir PNG**: kareler **soldan sağa yan yana** dizili (yatay şerit), aralarında boşluk yok.
-- **Kare boyutu: 128×128 piksel** (şerit 4 kareyse 512×128, 6 kareyse 768×128). Bütün durumlar aynı kare boyutunda olmalı.
-- **Şeffaf arka plan** (RGBA PNG). Ekranda 1,5 katına büyütülerek gösterilir (192×192).
-- **Bütün durumlarda karakter aynı yerde dursun**: ayaklar aynı satırda, gövde ortası aynı sütunda. Yoksa durum değişince karakter zıplıyor gibi görünür.
+- **Kare boyutu: 128×128 piksel.** Şerit genişliği "kare sayısı × 128" (4 kare → 512×128, 6 kare → 768×128). Bütün durumlar aynı kare boyutunda olmalı.
+- **Şeffaf arka plan** (RGBA PNG), kenar yumuşatma yok. Ekranda **1,5 katına** büyütülerek gösterilir (192×192).
+- **En alt piksel** (ayaklar ya da puf) bütün durumlarda aynı satırda: **y=126**. Böylece durum değişince karakter zıplamaz.
+- `break` ve `listening`'in bazı karelerinde kollar ya da notalar karenin en üst satırına kadar çıkıyor. Bu bilerek yapıldı, kırpılmamalı.
 - Aseprite'tan: *File → Export Sprite Sheet → Layout: Horizontal Strip*, padding 0.
 
-Hepsinin hazır olmasını beklemene gerek yok. Eksik durumlarda önizleme yer tutucu bir karakter çizer, şeritleri tek tek ekleyebilirsin.
+Boyut, RGBA biçimi ve süre listesinin kare sayısıyla uyuşması hem Swift hem JS testlerinde kontrol ediliyor. Yanlış boyutta bir şerit eklenirse test hangi dosya olduğunu söyler.
 
-## Ekleme
+## Güncelleme
 
-1. PNG'leri yukarıdaki klasörlere koy ve repoya gönder.
-2. Haber ver. Çekip `config/animations.json`'u kare sayılarına göre ayarlarım ve önizlemede kontrol ederim.
+1. PNG'yi ilgili klasördeki `sheet.png`'nin üstüne yaz. Kare sayısı ya da süreler değiştiyse bunları da belirt.
+2. `config/animations.json` güncellenir, testler çalıştırılır ve önizlemede süreler ölçülür.
 
-Referans fotoğrafları ve taslakları `assets/reference/` altına koyabilirsin. Bu klasör `.gitignore`'da, repoya girmez.
+Referans fotoğrafları ve taslaklar `assets/reference/` altına konabilir. Bu klasör `.gitignore`'da, repoya girmez.

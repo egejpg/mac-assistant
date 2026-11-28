@@ -17,19 +17,27 @@ final class ConfigTests: XCTestCase {
         }
     }
 
-    /// Eklenmiş sprite şeritleri ayardaki kare boyutu ve sayısıyla uyuşmalı (henüz çizilmeyenler atlanır).
+    /// Sekiz durumun da sprite şeridi olmalı: genişlik = kare sayısı × 128, yükseklik = 128, RGBA,
+    /// ve kare başına süre listesi kare sayısıyla uyuşmalı.
     func testSpriteSheetsMatchConfig() throws {
+        let frame = 128
         let anim = try Repo.decode(AnimationConfig.self, "config/animations.json")
-        for (state, spec) in anim.states {
+        XCTAssertEqual(anim.frameWidth, frame)
+        XCTAssertEqual(anim.frameHeight, frame)
+        for state in ActivityState.allCases {
+            let name = state.rawValue
+            let spec = try XCTUnwrap(anim.spec(for: state), "\(name): animations.json'da yok")
             let url = Repo.url("assets/\(spec.sheet)")
-            guard FileManager.default.fileExists(atPath: url.path) else { continue }
+            guard FileManager.default.fileExists(atPath: url.path) else {
+                XCTFail("\(name): \(spec.sheet) bulunamadı"); continue
+            }
             let png = [UInt8](try Data(contentsOf: url))
-            XCTAssertEqual(Array(png[1..<4]), Array("PNG".utf8), "\(state): PNG değil")
+            XCTAssertEqual(Array(png[1..<4]), Array("PNG".utf8), "\(name): PNG değil")
             func be32(_ i: Int) -> Int { png[i..<i + 4].reduce(0) { $0 << 8 | Int($1) } }
-            XCTAssertEqual(be32(16), spec.frames * anim.frameWidth, "\(state): genişlik")
-            XCTAssertEqual(be32(20), anim.frameHeight, "\(state): yükseklik")
-            XCTAssertEqual(png[25], 6, "\(state): RGBA olmalı")
-            if let d = spec.durationsMs { XCTAssertEqual(d.count, spec.frames, "\(state): durationsMs uzunluğu") }
+            XCTAssertEqual(be32(16), spec.frames * frame, "\(name): genişlik")
+            XCTAssertEqual(be32(20), frame, "\(name): yükseklik")
+            XCTAssertEqual(png[25], 6, "\(name): RGBA olmalı")
+            XCTAssertEqual(spec.durationsMs?.count, spec.frames, "\(name): durationsMs uzunluğu kare sayısıyla uyuşmalı")
         }
     }
 
