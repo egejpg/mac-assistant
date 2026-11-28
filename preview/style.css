@@ -178,6 +178,20 @@ button.primary:hover { background: #3d7af0; }
 .heatmap i.today { outline: 1px solid rgba(255, 255, 255, 0.6); outline-offset: 1px; }
 #heat-summary { margin: 0; font-size: 12px; }
 
+.exam-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.exam-list li { display: flex; align-items: center; gap: 8px; }
+.exam-list .exam-name { flex: 1; }
+.exam-list .exam-days { font-variant-numeric: tabular-nums; }
+.exam-list .exam-days.soon { color: #ffb36b; font-weight: 600; }
+.exam-list li.past { opacity: 0.5; }
+.exam-empty { margin: 0; font-size: 12px; }
+.exam-form { display: flex; gap: 6px; flex-wrap: wrap; }
+.exam-form input {
+  padding: 6px 8px; border-radius: 7px; border: 1px solid var(--panel-border); background: #15181e; font-size: 13px;
+}
+.exam-form input[type="text"] { flex: 1 1 140px; }
+.exam-form input[type="date"] { color-scheme: dark; }
+
 .boot-error {
   position: fixed; inset: 0; z-index: 100; padding: 48px; background: var(--bg);
 }

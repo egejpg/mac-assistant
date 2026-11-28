@@ -8,6 +8,7 @@ import { TransitionPlayer } from './core/transition.js';
 import { dayKey, heatmapDays } from './core/focusLog.js';
 import { pickMessage, renderNotification } from './core/messages.js';
 import { timerView, focusSummary, formatCountdown, formatElapsed } from './core/display.js';
+import { daysBetween } from './core/exams.js';
 
 const $ = (sel) => document.querySelector(sel);
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -52,7 +53,7 @@ const store = {
   },
   set(key, value) { localStorage.setItem(key, JSON.stringify(value)); },
 };
-const KEYS = { notes: 'macAssistant.notes', focusLog: 'macAssistant.focusLog', petPos: 'macAssistant.petPos', engine: 'macAssistant.engine' };
+const KEYS = { notes: 'macAssistant.notes', focusLog: 'macAssistant.focusLog', petPos: 'macAssistant.petPos', engine: 'macAssistant.engine', exams: 'macAssistant.exams' };
 
 // ---------- Çekirdek: motor ----------
 // Simülasyon saati: mantık bununla yürür (hızlandırılabilir). Çizim gerçek zamanla.
@@ -63,6 +64,7 @@ const engine = new AssistantEngine({
   mapping, behavior, now: sim.now,
   focusLog: store.get(KEYS.focusLog, { sessions: [] }),
   snapshot: store.get(KEYS.engine, null), // sayfa yenilenince kronometre kaldığı yerden (Mac'te: engine.json)
+  exams: store.get(KEYS.exams, []), // Mac'te: exams.json
 });
 const { machine } = engine;
 const saveEngine = () => store.set(KEYS.engine, engine.snapshot());
@@ -288,15 +290,29 @@ pet.addEventListener('pointerup', () => {
 $('#click-through').addEventListener('change', (e) => pet.classList.toggle('locked', e.target.checked));
 
 // ---------- Konuşma balonu ve bildirim ----------
+// Balonlar sıraya girer: arka arkaya gelen mesajlar (ör. selam + sınav geri sayımı) birbirini silmez.
+// Mac'te de aynı kural: bir balon BUBBLE_MS kadar görünür, sıradaki BUBBLE_GAP_MS sonra gelir.
 const bubble = $('#bubble');
-let bubbleTimer;
+const BUBBLE_MS = 4500, BUBBLE_GAP_MS = 300, BUBBLE_QUEUE_MAX = 3;
+const bubbleQueue = [];
+let bubbleBusy = false;
 function say(event, values = {}) {
   const text = pickMessage(messages, event, values);
   if (!text) return;
+  if (bubbleQueue.length >= BUBBLE_QUEUE_MAX) bubbleQueue.shift(); // en eskisini düşür, birikmesin
+  bubbleQueue.push(text);
+  if (!bubbleBusy) showNextBubble();
+}
+function showNextBubble() {
+  const text = bubbleQueue.shift();
+  if (text === undefined) { bubbleBusy = false; return; }
+  bubbleBusy = true;
   bubble.textContent = text;
   bubble.classList.add('show');
-  clearTimeout(bubbleTimer);
-  bubbleTimer = setTimeout(() => bubble.classList.remove('show'), 5000);
+  setTimeout(() => {
+    bubble.classList.remove('show');
+    setTimeout(showNextBubble, BUBBLE_GAP_MS);
+  }, BUBBLE_MS);
 }
 
 const toast = $('#toast');
@@ -311,7 +327,7 @@ function notify(title, body) {
 
 const msgSelect = $('#msg-event');
 for (const ev of Object.keys(messages.events)) msgSelect.append(new Option(ev, ev));
-$('#msg-show').addEventListener('click', () => say(msgSelect.value, { minutes: 50 }));
+$('#msg-show').addEventListener('click', () => say(msgSelect.value, { minutes: 50, exam: 'Farmakoloji', days: 12 }));
 
 // ---------- Not defteri (Mac'te Notebook + JSONFileStore) ----------
 const notesEl = $('#notes');
@@ -468,6 +484,50 @@ $('#heat-clear').addEventListener('click', () => {
   renderHeatmap();
 });
 
+// ---------- Sınavlar (Mac'te: menüden açılan küçük bir liste, exams.json) ----------
+const examList = $('#exam-list');
+const saveExams = () => store.set(KEYS.exams, engine.exams);
+const shortDate = (key) => new Date(`${key}T12:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+
+function renderExams() {
+  const today = dayKey(new Date(sim.now * 1000));
+  const sorted = [...engine.exams].sort((a, b) => a.date.localeCompare(b.date));
+  examList.replaceChildren(...sorted.map((exam) => {
+    const days = daysBetween(today, exam.date);
+    const li = document.createElement('li');
+    if (days !== null && days < 0) li.className = 'past';
+    const name = document.createElement('span');
+    name.className = 'exam-name';
+    name.textContent = `${exam.name} · ${shortDate(exam.date)}`;
+    const left = document.createElement('span');
+    left.className = `exam-days${days !== null && days >= 0 && days <= (behavior.exams?.remindWithinDays ?? 30) ? ' soon' : ''}`;
+    left.textContent = days === null ? '?' : days < 0 ? 'geçti' : days === 0 ? 'bugün' : days === 1 ? 'yarın' : `${days} gün`;
+    const del = document.createElement('button');
+    del.className = 'icon-btn';
+    del.textContent = '×';
+    del.setAttribute('aria-label', `${exam.name} sınavını sil`);
+    del.addEventListener('click', () => {
+      engine.exams = engine.exams.filter((e) => e !== exam);
+      saveExams();
+      renderExams();
+    });
+    li.append(name, left, del);
+    return li;
+  }));
+  $('#exam-empty').hidden = engine.exams.length > 0;
+}
+
+$('#exam-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('#exam-name').value.trim();
+  const date = $('#exam-date').value; // "yyyy-aa-gg"
+  if (!name || !date) return;
+  engine.exams = [...engine.exams, { name, date }];
+  saveExams();
+  $('#exam-name').value = '';
+  renderExams();
+});
+
 // Mantıksal durum (motor) → ekrandaki poz. Animasyon gerçek zamanla oynar (simülasyon hızından bağımsız).
 const player = new TransitionPlayer(anim.transition, engine.state, 0);
 
@@ -517,7 +577,7 @@ function frame(ts) {
   renderTimer();
 
   const k = dayKey(clock);
-  if (k !== lastHeatDay) { lastHeatDay = k; renderHeatmap(); }
+  if (k !== lastHeatDay) { lastHeatDay = k; renderHeatmap(); renderExams(); }
   // Mac'te dakikada bir; önizlemede 10 sn'de bir (gerçek zaman).
   if (realClock - lastEngineSave >= 10) { lastEngineSave = realClock; saveEngine(); }
 
@@ -534,6 +594,9 @@ requestAnimationFrame(() => {
 window.addEventListener('resize', () => placePet(pet.offsetLeft, pet.offsetTop));
 
 renderHeatmap();
+renderExams();
 renderTimer();
-setTimeout(() => applyEvents(engine.greet(new Date().getHours())), 600);
+// Selam ilk tick'ten ÖNCE hesaplanır: sınav geri sayımı selamdan sonra gelsin (tick bunu aynı gün tekrar etmez).
+const greeting = engine.greet(new Date().getHours(), sim.now);
+setTimeout(() => applyEvents(greeting), 600);
 requestAnimationFrame(frame);

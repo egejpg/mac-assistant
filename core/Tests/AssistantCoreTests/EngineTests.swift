@@ -106,4 +106,13 @@ final class EngineTests: XCTestCase {
         let engine = AssistantEngine(mapping: mapping, behavior: behavior, now: at(0), snapshot: old)
         XCTAssertEqual(engine.stopwatch.config.breakReminderMinutes, 10)
     }
+
+    func testStoreSavesExams() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("AssistantStoreTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = AssistantStore(directory: dir)
+        let exams = [Exam(name: "Farmakoloji", date: "2026-12-15"), Exam(name: "Biyokimya", date: "2027-01-08")]
+        try store.save(exams: exams)
+        XCTAssertEqual(store.loadAll(now: at(0)).exams, exams)
+    }
 }

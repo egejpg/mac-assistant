@@ -14,14 +14,20 @@ Uygulamayı kullanacak kişi **eczacılık öğrencisi**, kod yazmıyor. Ders ç
   - Durum makinesi ve uygulama/site eşleyici.
   - Kronometre ve Pomodoro.
   - Çalışma kaydı ve ısı haritası verisi, notlar, JSON dosya deposu.
-  - Mesaj ve bildirim şablonları.
+  - Mesaj, bildirim ve arayüz metinleri; zamanlayıcı görünümü ve çalışma özeti (`Display`).
   - Ayakta ↔ oturma geçiş oynatıcısı (`TransitionPlayer`).
+  - Kaldığı yerden devam: `EngineSnapshot` ve `AssistantStore`. Mac uyuyunca kronometre aradaki süreyi saymaz.
+  - Sınav geri sayımı (`Exams`).
 
-  Swift testleri Windows'ta geçiyor (Swift 6.4.3).
+  Swift testleri hem Windows'ta (Swift 6.4.3) hem GitHub Actions'ta gerçek macOS'ta (Xcode 26.6, Swift 6.3.3) geçiyor. `.github/workflows/test.yml` her gönderimde çalışıyor.
 - `preview/`: tarayıcıda çalışan davranış prototipi ve JS çekirdeği. Arayüz yalnızca motoru çağırıyor. JS testleri ve tarayıcı senaryoları geçiyor.
 - `assets/sprites/`: sekiz durumun hepsi ve geçiş bulutu çizildi (128×128, ekranda 1,5 kat). Süreler `config/animations.json`'da.
 
 **Sıradaki adım:** `app/` altında macOS uygulaması (AppKit/SwiftUI katmanı). Henüz hiç yazılmadı ve yalnızca Mac'te derlenebiliyor. Kurulum adımları `app/README.md`'de, teknik notlar aşağıdaki "Mac'te yapılacaklar" bölümünde. Mac'e geçince ilk iş `cd core && swift test` ile çekirdeğin orada da geçtiğini doğrulamak.
+
+**Açık not:** 1 dakikanın altındaki bir kronometre oturumu kaydediliyor ama karakter "0 dakika çalıştın" diyor. Kısa oturumların kaydedilip kaydedilmeyeceğine ve ne söyleneceğine karar verilmedi.
+
+**Açık not:** 1 dakikanın altındaki bir kronometre oturumu kaydediliyor ama karakter "0 dakika çalıştın" diyor. Kısa oturumların kaydedilip kaydedilmeyeceğine ve ne söyleneceğine karar verilmedi.
 
 ## Temel kararlar
 
@@ -59,16 +65,26 @@ app/             (Mac'te) Xcode projesi, AssistantCore'u yerel paket olarak kull
 ## Davranış özeti
 
 - **Motor (`AssistantEngine`):** Uygulamanın beyni. Eşleyiciyi, durum makinesini, kronometreyi ve Pomodoro'yu birlikte yürütür. Mesajlara, bildirimlere ve oturum kaydına karar verir. Platform katmanı yalnızca şunları yapar:
+  - Açılışta, **ilk tick'ten önce**, `greet(hour:now:)` çağırır. Böylece sınav geri sayımı selamdan sonra gelir.
   - Her saniye `tick(input:idleSeconds:now:)` çağırır.
   - Menü komutlarını `timer(_:now:)` ve `setTimerMode(_:)` ile iletir.
-  - Açılışta `greet(hour:)` çağırır.
+  - Kişi sınav ekleyip sildiğinde `exams`'i günceller.
   - Dönen `EngineEvent`'leri uygular:
-    - `.say` → `MessagesConfig.pick` ile balon,
+    - `.say` → `MessagesConfig.pick` ile balon. Balonlar **sıraya girer**: her biri ~4,5 sn görünür, sıra en fazla 3 balon tutar.
     - `.notify` → `MessagesConfig.notification` ile sistem bildirimi,
     - `.sessionRecorded` → `focusLog`'u diske yazmak,
     - `.stateChanged` → bilgi amaçlı; görsel geçişi `TransitionPlayer` yönetir.
+  - Zamanlayıcı panelini ve menü çubuğunu `timerView(ui:now:)`, özeti `FocusSummary` ile çizer. Düğmenin komutu görünümden gelir.
 
-  Bir tick içinde sıra şöyledir: zamanlayıcı olayları, durum değişimi (uyanınca `wake`), hatırlatıcılar (uzun aktivite, kişisel cümle). 0 saniyelik oturum kaydedilmez ve onun için bildirim de çıkmaz.
+  Bir tick içinde sıra şöyledir:
+  1. Boşluk kontrolü.
+  2. Zamanlayıcı olayları.
+  3. Durum değişimi (uyanınca `wake`).
+  4. Hatırlatıcılar: sınav geri sayımı (günde bir, uyurken değil), uzun aktivite, kişisel cümle.
+
+  0 saniyelik oturum kaydedilmez ve onun için bildirim de çıkmaz.
+- **Boşluk kuralı:** Tick'ler arası boşluk `stopwatch.pauseOnGapSeconds`'u (120 sn) aşarsa, yani Mac uyuduysa ya da uygulama kapalıysa, çalışan kronometre son tick anında molaya alınır ve aradaki süre sayılmaz. Boşluk 30 dk'yı da aşarsa oturum kaydedilip kapanır.
+- **Sınav geri sayımı:** En yakın sınav `exams.remindWithinDays` (30) gün içindeyse günde bir kez `examCountdown`, `examTomorrow` ya da `examToday` söylenir. Gün farkı "yyyy-aa-gg" tarihleri üzerinden tamsayı aritmetiğiyle hesaplanır, saat diliminden etkilenmez. Hangi günde söylendiği snapshot'a yazılır, aynı gün yeniden açılışta tekrar edilmez.
 
 - **Durum önceliği:** zamanlayıcı sinyali (odak/mola) > uyku > öndeki uygulamanın durumu. Uyku için boşta kalma süresinin eşiği geçmesi gerekir. Eşik `idleSleepSecondsByState[durum]` ya da `idleSleepSeconds`'tır. Okurken eşik daha uzundur, çünkü PDF okurken fare kıpırdamaz. `sleepExemptStates` içindeki durumlar hiç uyumaz.
 - **Geçişler:** Aktiviteden aktiviteye geçişler `switchDelaySeconds` kadar gecikmeli uygulanır (hızlı alt-tab titreşimini önlemek için). Zamanlayıcı, uykuya geçiş ve uyanma anında olur.
@@ -103,7 +119,12 @@ Mac katmanı ince tutulur. Mantık `AssistantEngine`'de olduğu için `app/` yal
 - **Sekme başlığı:** Yalnızca `ActivityMapper.isBrowser` true dönerse okunur. Öncelik Safari'de (kullanıcının varsayılan tarayıcısı): `tell application "Safari" to name of current tab of front window`. Chromium tabanlı tarayıcılar da AppleScript ile okunur. Otomasyon izni her tarayıcı için ayrı istenir ve `NSAppleEventsUsageDescription` gerekir. Firefox AppleScript desteklemez, onda Erişilebilirlik API'si (`AXTitle`) kullanılır.
 - **Boşta süresi:** `CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .null)` kullanılır, izin gerektirmez. Uygulama 1 saniyede bir tick atar.
 - **Animasyon:** Sprite şeridi `CGImage.cropping(to:)` ile karelere bölünür ve önbelleğe alınır. Her karede önce `TransitionPlayer.update(target:now:)` çağrılır. Çıkan `pose` karesi `AnimationSpec.frameIndex(at: now - poseSince, …)` ile seçilip çizilir. `overlayFrame` nil değilse bulut şeridinin o karesi aynı konuma, pozun üstüne çizilir. Bulut sürerken zamanlayıcı en kısa kare süresine (70 ms) göre uyanmalı. Zamanlayıcı yalnızca kare değişeceği zaman uyanır, gizliyken ya da ekran kilitliyken durur. Pixel art için `interpolation(.none)` kullanılır.
-- **Kalıcı veri:** `~/Library/Application Support/MacAssistant/` altında `notes.json`, `focus-log.json`, `stopwatch.json` ve `pomodoro.json` tutulur, hepsi `JSONFileStore` ile okunup yazılır. Açılışta bunlar `AssistantEngine(… focusLog:stopwatch:pomodoro:timerMode:)`'a verilir. Kronometre her komuttan sonra kaydedilir, böylece uygulama kapanıp açılsa da oturum kaybolmaz.
-- **Menü çubuğu ikonu:** Kronometre çalışırken geçen süre gösterilir (⏱ 0:52:10).
+- **Kalıcı veri:** `AssistantStore(directory: ~/Library/Application Support/MacAssistant/)` ile tutulur. Dosyalar `notes.json`, `focus-log.json`, `engine.json` ve `exams.json`. Açılış adımları:
+  1. `loadAll(now:)` çağrılır. Bozuk bir dosya kenara alınır ve `recovered` listesine eklenir.
+  2. Yüklenenler `AssistantEngine(… focusLog:snapshot:exams:)`'a verilir.
+
+  `engine.snapshot` her zamanlayıcı komutundan sonra, dakikada bir ve kapanışta yazılır.
+- **Sınav listesi:** Menüden açılan küçük bir pencere olacak: ad ve tarih girişi, liste, silme. Önizlemedeki "Sınavlar" paneli taslak.
+- **Menü çubuğu ikonu:** `timerView(...).menuBar` gösterilir (⏱ 0:52:10 / 🍅 24:59). `nil` ise yalnızca ikon görünür.
 - **Bildirimler:** `UNUserNotificationCenter` ile.
 - **Teslim:** Uygulama imzasızsa (macOS 15 ve sonrası) kişinin Sistem Ayarları → Gizlilik ve Güvenlik → "Yine de Aç" adımını izlemesi gerekir. Uygulama yeniden imzalanırsa Otomasyon ve Erişilebilirlik izinleri sıfırlanabilir. Güncellemelerde aynı imza kimliği kullanılmalı.

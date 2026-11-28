@@ -29,6 +29,7 @@ struct ScenarioSpec: Decodable {
     struct Step: Decodable {
         var t: Double
         var greet: Int?
+        var exams: [Exam]?
         var timer: TimerCommand?
         var mode: TimerMode?
         var app: String?
@@ -64,7 +65,10 @@ func runScenario(_ spec: ScenarioSpec, _ s: ScenarioSpec.Scenario, file: StaticS
             }
         }
     }
-    var engine = AssistantEngine(mapping: spec.mapping, behavior: behavior, now: at(0))
+    // Günler UTC'ye göre (t=0 → 1970-01-01): sonuç makinenin saat diliminden bağımsız.
+    var utc = Calendar(identifier: .gregorian)
+    utc.timeZone = TimeZone(identifier: "UTC")!
+    var engine = AssistantEngine(mapping: spec.mapping, behavior: behavior, now: at(0), calendar: utc)
     var input = ActivityInput()
     for step in s.steps {
         let now = at(step.t)
@@ -75,12 +79,15 @@ func runScenario(_ spec: ScenarioSpec, _ s: ScenarioSpec.Scenario, file: StaticS
             // Uygulama kapanıp açıldı: kaydedilen durum gerçekten JSON'a yazılıp geri okunur.
             let data = try JSONCoding.encoder.encode(engine.snapshot)
             let snapshot = try JSONCoding.decoder.decode(EngineSnapshot.self, from: data)
-            engine = AssistantEngine(mapping: spec.mapping, behavior: behavior, now: now, focusLog: engine.focusLog, snapshot: snapshot)
+            engine = AssistantEngine(mapping: spec.mapping, behavior: behavior, now: now, focusLog: engine.focusLog,
+                                     snapshot: snapshot, exams: engine.exams, calendar: utc)
         } else if step.view == true {
             let ui = try XCTUnwrap(spec.ui, "\(s.name): ui yok", file: file, line: line)
             view = engine.timerView(ui: ui, now: now)
+        } else if let exams = step.exams {
+            engine.exams = exams
         } else if let hour = step.greet {
-            events = engine.greet(hour: hour)
+            events = engine.greet(hour: hour, now: now)
         } else if let command = step.timer {
             events = engine.timer(command, now: now)
         } else if let mode = step.mode {

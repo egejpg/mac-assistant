@@ -16,6 +16,8 @@ import { StateMachine } from './stateMachine.js';
 import { PomodoroTimer } from './pomodoro.js';
 import { Stopwatch } from './stopwatch.js';
 import { greetingEvent } from './messages.js';
+import { dayKey } from './focusLog.js';
+import { examMessage } from './exams.js';
 
 const say = (event, values = {}) => ({ type: 'say', event, values });
 const notify = (kind, values = {}) => ({ type: 'notify', kind, values });
@@ -24,7 +26,11 @@ export class AssistantEngine {
   /**
    * @param {{mapping: object, behavior: object, now: number, focusLog?: {sessions: object[]}, initialState?: string}} opts
    */
-  constructor({ mapping, behavior, now, focusLog = { sessions: [] }, snapshot = null, initialState = 'neutral' }) {
+  /**
+   * @param {(now: number) => string} [opts.dayKeyOf] zaman → "yyyy-aa-gg" (varsayılan: yerel saat). Testler UTC verir.
+   * @param {{name: string, date: string}[]} [opts.exams] sınavlar (Mac'te exams.json)
+   */
+  constructor({ mapping, behavior, now, focusLog = { sessions: [] }, snapshot = null, exams = [], dayKeyOf = null, initialState = 'neutral' }) {
     this.behavior = behavior;
     this.stateFor = createMapper(mapping);
     this.machine = new StateMachine(behavior, initialState);
@@ -37,6 +43,11 @@ export class AssistantEngine {
     this.lastChatter = now;
     /** Son tick anı: Mac uykusu / uygulama kapanması boşluğunu algılamak için. */
     this.lastTick = now;
+    /** Sınavlar: kişi ekler/siler, arayüz burayı günceller. */
+    this.exams = exams;
+    this.dayKeyOf = dayKeyOf ?? ((t) => dayKey(new Date(t * 1000)));
+    /** Sınav geri sayımının en son söylendiği gün (günde bir kez). */
+    this.lastExamDay = null;
     if (snapshot) this.#restore(snapshot);
   }
 
@@ -47,12 +58,13 @@ export class AssistantEngine {
   snapshot() {
     const { config: _s, ...stopwatch } = this.stopwatch;
     const { config: _p, ...pomodoro } = this.pomodoro;
-    return structuredClone({ version: 1, timerMode: this.timerMode, lastTick: this.lastTick, stopwatch, pomodoro });
+    return structuredClone({ version: 1, timerMode: this.timerMode, lastTick: this.lastTick, lastExamDay: this.lastExamDay, stopwatch, pomodoro });
   }
 
   #restore(snap) {
     if (snap.timerMode === 'stopwatch' || snap.timerMode === 'pomodoro') this.timerMode = snap.timerMode;
     if (Number.isFinite(snap.lastTick)) this.lastTick = snap.lastTick;
+    if (typeof snap.lastExamDay === 'string') this.lastExamDay = snap.lastExamDay;
     if (snap.stopwatch) Object.assign(this.stopwatch, snap.stopwatch);
     if (snap.pomodoro) Object.assign(this.pomodoro, snap.pomodoro);
   }
@@ -69,9 +81,9 @@ export class AssistantEngine {
     return this.stopwatch.isActive || this.pomodoro.phase !== 'idle';
   }
 
-  /** Açılışta saate göre selam. */
-  greet(hour) {
-    return [say(greetingEvent(hour))];
+  /** Açılışta saate göre selam; ardından (bugün henüz söylenmediyse) sınav geri sayımı. */
+  greet(hour, now) {
+    return [say(greetingEvent(hour)), ...this.#examReminder(now)];
   }
 
   /** @returns {boolean} mod artık istenen mod mu (zamanlayıcı meşgulse değişmez) */
@@ -167,9 +179,19 @@ export class AssistantEngine {
     return out;
   }
 
+  /** Sınav geri sayımı: günde bir kez. Söylenecek bir şey olmasa da gün işaretlenir. */
+  #examReminder(now) {
+    const today = this.dayKeyOf(now);
+    if (today === this.lastExamDay) return [];
+    this.lastExamDay = today;
+    const msg = examMessage(this.exams, today, this.behavior.exams?.remindWithinDays ?? 30);
+    return msg ? [say(msg.event, msg.values)] : [];
+  }
+
   #reminders(state, now) {
     const r = this.behavior.reminders;
     const out = [];
+    if (state !== 'sleeping') out.push(...this.#examReminder(now));
     const longStates = r.longActivityStates ?? ['reading', 'writing'];
     if (r.longActivityMinutes > 0 && longStates.includes(state) && !this.stretch.reminded
         && now - this.stretch.since >= r.longActivityMinutes * 60) {

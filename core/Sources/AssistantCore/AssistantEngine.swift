@@ -45,6 +45,8 @@ public struct EngineSnapshot: Codable, Sendable, Equatable {
     public var version: Int
     public var timerMode: TimerMode
     public var lastTick: Date
+    /// Sınav geri sayımının en son söylendiği gün ("yyyy-aa-gg"); aynı gün yeniden açılışta tekrar etmesin.
+    public var lastExamDay: String?
     public var stopwatch: Stopwatch
     public var pomodoro: PomodoroTimer
 }
@@ -70,6 +72,11 @@ public struct AssistantEngine: Sendable {
     private var lastChatter: Date
     /// Son tick anı: Mac uykusu / uygulama kapanması boşluğunu algılamak için.
     public private(set) var lastTick: Date
+    /// Sınavlar: kişi ekler/siler, arayüz burayı günceller (Mac'te exams.json).
+    public var exams: [Exam]
+    /// Gün hesabı için takvim (varsayılan: sistem takvimi ve saat dilimi). Testler UTC verir.
+    public let calendar: Calendar
+    private var lastExamDay: String?
 
     /// - Parameters:
     ///   - focusLog: diskten yüklenen oturum kaydı.
@@ -80,6 +87,8 @@ public struct AssistantEngine: Sendable {
         now: Date,
         focusLog: FocusLog = FocusLog(),
         snapshot: EngineSnapshot? = nil,
+        exams: [Exam] = [],
+        calendar: Calendar = .current,
         initialState: ActivityState = .neutral
     ) {
         self.behavior = behavior
@@ -93,11 +102,14 @@ public struct AssistantEngine: Sendable {
         self.stretch = Stretch(state: initialState, since: now)
         self.lastChatter = now
         self.lastTick = snapshot?.lastTick ?? now
+        self.exams = exams
+        self.calendar = calendar
+        self.lastExamDay = snapshot?.lastExamDay
     }
 
     /// Diske yazılacak durum.
     public var snapshot: EngineSnapshot {
-        EngineSnapshot(version: 1, timerMode: timerMode, lastTick: lastTick, stopwatch: stopwatch, pomodoro: pomodoro)
+        EngineSnapshot(version: 1, timerMode: timerMode, lastTick: lastTick, lastExamDay: lastExamDay, stopwatch: stopwatch, pomodoro: pomodoro)
     }
 
     /// Mantıksal durum (durum makinesi).
@@ -115,9 +127,9 @@ public struct AssistantEngine: Sendable {
         stopwatch.isActive || pomodoro.phase != .idle
     }
 
-    /// Açılışta saate göre selam.
-    public func greet(hour: Int) -> [EngineEvent] {
-        [.say(event: MessagesConfig.greetingEvent(hour: hour), values: [:])]
+    /// Açılışta saate göre selam; ardından (bugün henüz söylenmediyse) sınav geri sayımı.
+    public mutating func greet(hour: Int, now: Date) -> [EngineEvent] {
+        [.say(event: MessagesConfig.greetingEvent(hour: hour), values: [:])] + examReminder(now: now)
     }
 
     /// - Returns: mod artık istenen mod mu (zamanlayıcı meşgulse değişmez).
@@ -239,9 +251,20 @@ public struct AssistantEngine: Sendable {
         return out
     }
 
+    /// Sınav geri sayımı: günde bir kez. Söylenecek bir şey olmasa da gün işaretlenir.
+    private mutating func examReminder(now: Date) -> [EngineEvent] {
+        let today = FocusLog.dayKey(now, calendar: calendar)
+        guard today != lastExamDay else { return [] }
+        lastExamDay = today
+        let within = behavior.exams?.remindWithinDays ?? 30
+        guard let msg = ExamCalendar.message(exams, today: today, withinDays: within) else { return [] }
+        return [.say(event: msg.event, values: msg.values)]
+    }
+
     private mutating func reminders(state: ActivityState, now: Date) -> [EngineEvent] {
         let r = behavior.reminders
         var out: [EngineEvent] = []
+        if state != .sleeping { out += examReminder(now: now) }
         let longStates = r.longActivityStates ?? [.reading, .writing]
         if r.longActivityMinutes > 0, longStates.contains(state), !stretch.reminded,
            now.timeIntervalSince(stretch.since) >= r.longActivityMinutes * 60 {

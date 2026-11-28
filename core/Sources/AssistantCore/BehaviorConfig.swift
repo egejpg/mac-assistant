@@ -25,6 +25,8 @@ public struct BehaviorConfig: Codable, Sendable, Equatable {
     public var defaultTimerMode: TimerMode
     public var stopwatch: StopwatchConfig
     public var pomodoro: PomodoroConfig
+    /// Sınav geri sayımı (yoksa varsayılan: 30 gün).
+    public var exams: ExamsConfig?
     public var reminders: Reminders
 
     public var stateMachine: StateMachineConfig {

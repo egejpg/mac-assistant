@@ -134,6 +134,17 @@
       </section>
 
       <section class="panel">
+        <h2>Sınavlar</h2>
+        <ul class="exam-list" id="exam-list"></ul>
+        <p class="muted exam-empty" id="exam-empty">Henüz sınav yok. 30 gün içindeki en yakın sınavı karakter günde bir kez hatırlatır.</p>
+        <form class="exam-form" id="exam-form">
+          <input id="exam-name" type="text" placeholder="Ders adı (ör. Farmakoloji)" required>
+          <input id="exam-date" type="date" required>
+          <button type="submit">Ekle</button>
+        </form>
+      </section>
+
+      <section class="panel">
         <h2>Konuşma balonları</h2>
         <div class="btn-row">
           <select id="msg-event"></select>

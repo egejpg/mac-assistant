@@ -21,7 +21,7 @@ test('motorun gönderebileceği her bildirimin metni ve her mesaj olayının cü
     assert.ok(!n.body.includes('{'), `${kind}: doldurulmamış yer tutucu`);
   }
   for (const ev of ['morning', 'afternoon', 'evening', 'lateNight', 'wake', 'stopwatchStart', 'stopwatchStop',
-    'autoStopped', 'gapPaused', 'breakSuggested', 'focusStart', 'focusEnd', 'breakEnd', 'longActivity', 'personal']) {
+    'autoStopped', 'gapPaused', 'examCountdown', 'examTomorrow', 'examToday', 'breakSuggested', 'focusStart', 'focusEnd', 'breakEnd', 'longActivity', 'personal']) {
     assert.ok(messages.events[ev]?.length > 0, `mesaj yok: ${ev}`);
   }
 });

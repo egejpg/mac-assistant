@@ -1,5 +1,5 @@
 {
-  "_comment": "AssistantEngine senaryoları. t saniye. Adım türleri: {greet: saat} | {timer: start|pause|resume|stop} | {mode: stopwatch|pomodoro} | {restart: true} (motor snapshot()+focusLog ile yeniden kurulur, Mac'te uygulamanın kapanıp açılması) | tick (varsayılan). Tick'te 'app' (bundle id) ve 'title' bir sonraki değişene kadar geçerli kalır; 'idle' varsayılan 0. expect: events (olayların kısa hali, sırayla, tam liste), state, mode, accepted (mod değişimi kabul edildi mi), sessions (kayıtlı oturum sayısı), elapsed (kronometre). Senaryo 'behavior' ile davranış ayarlarının alt alanlarını ezebilir (reminders.*, stopwatch.*). Seyrek tick'li senaryolar etkilenmesin diye boşluk kuralı (stopwatch.pauseOnGapSeconds) varsayılan olarak 0 (kapalı).",
+  "_comment": "AssistantEngine senaryoları. t saniye. Adım türleri: {greet: saat} | {timer: start|pause|resume|stop} | {mode: stopwatch|pomodoro} | {exams: [{name, date}]} (sınav listesini ayarlar) | {restart: true} (motor snapshot()+focusLog ile yeniden kurulur, Mac'te uygulamanın kapanıp açılması) | tick (varsayılan). Tick'te 'app' (bundle id) ve 'title' bir sonraki değişene kadar geçerli kalır; 'idle' varsayılan 0. expect: events (olayların kısa hali, sırayla, tam liste), state, mode, accepted (mod değişimi kabul edildi mi), sessions (kayıtlı oturum sayısı), elapsed (kronometre). Senaryo 'behavior' ile davranış ayarlarının alt alanlarını ezebilir (reminders.*, stopwatch.*). Seyrek tick'li senaryolar etkilenmesin diye boşluk kuralı (stopwatch.pauseOnGapSeconds) varsayılan olarak 0 (kapalı). Günler UTC'ye göre hesaplanır (t=0 → 1970-01-01); 'greet' adımı o anın gününü kullanır.",
   "mapping": {
     "version": 1,
     "defaultState": "neutral",
@@ -59,6 +59,9 @@
         "writing"
       ],
       "chatterMinutes": 0
+    },
+    "exams": {
+      "remindWithinDays": 30
     }
   },
   "scenarios": [
@@ -736,6 +739,233 @@
               "state:focus->break"
             ],
             "sessions": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "sınav: açılışta ve her yeni günde bir kez geri sayım",
+      "steps": [
+        {
+          "t": 0,
+          "exams": [
+            {
+              "name": "Farmakoloji",
+              "date": "1970-01-13"
+            }
+          ]
+        },
+        {
+          "t": 122400,
+          "greet": 10,
+          "expect": {
+            "events": [
+              "say:morning",
+              "say:examCountdown(days=11,exam=Farmakoloji)"
+            ]
+          }
+        },
+        {
+          "t": 126400,
+          "expect": {
+            "events": []
+          }
+        },
+        {
+          "t": 176400,
+          "expect": {
+            "events": [
+              "say:examCountdown(days=10,exam=Farmakoloji)"
+            ]
+          }
+        },
+        {
+          "t": 180000,
+          "expect": {
+            "events": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "sınav: yarın ve bugün mesajları, geçince susar",
+      "steps": [
+        {
+          "t": 0,
+          "exams": [
+            {
+              "name": "Biyokimya",
+              "date": "1970-01-03"
+            }
+          ]
+        },
+        {
+          "t": 90000,
+          "greet": 9,
+          "expect": {
+            "events": [
+              "say:morning",
+              "say:examTomorrow(days=1,exam=Biyokimya)"
+            ]
+          }
+        },
+        {
+          "t": 176400,
+          "expect": {
+            "events": [
+              "say:examToday(days=0,exam=Biyokimya)"
+            ]
+          }
+        },
+        {
+          "t": 262800,
+          "expect": {
+            "events": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "sınav: 30 günden uzaktaysa söylenmez",
+      "steps": [
+        {
+          "t": 0,
+          "exams": [
+            {
+              "name": "Farmasötik Kimya",
+              "date": "1970-03-01"
+            }
+          ]
+        },
+        {
+          "t": 90000,
+          "greet": 9,
+          "expect": {
+            "events": [
+              "say:morning"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "sınav: en yakını seçilir, geçmiş ve geçersiz tarihler atlanır",
+      "steps": [
+        {
+          "t": 0,
+          "exams": [
+            {
+              "name": "A",
+              "date": "1970-01-01"
+            },
+            {
+              "name": "B",
+              "date": "1970-01-20"
+            },
+            {
+              "name": "C",
+              "date": "1970-01-10"
+            },
+            {
+              "name": "D",
+              "date": "geçersiz"
+            }
+          ]
+        },
+        {
+          "t": 90000,
+          "greet": 9,
+          "expect": {
+            "events": [
+              "say:morning",
+              "say:examCountdown(days=8,exam=C)"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "sınav: uyurken söylenmez, uyanınca selamdan sonra söylenir",
+      "steps": [
+        {
+          "t": 0,
+          "exams": [
+            {
+              "name": "Farmakoloji",
+              "date": "1970-01-10"
+            }
+          ]
+        },
+        {
+          "t": 172900,
+          "idle": 400,
+          "expect": {
+            "state": "sleeping",
+            "events": [
+              "state:neutral->sleeping"
+            ]
+          }
+        },
+        {
+          "t": 173000,
+          "idle": 0,
+          "expect": {
+            "events": [
+              "state:sleeping->neutral",
+              "say:wake",
+              "say:examCountdown(days=7,exam=Farmakoloji)"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "sınav: uygulama aynı gün yeniden açılınca tekrar söylemez",
+      "steps": [
+        {
+          "t": 0,
+          "exams": [
+            {
+              "name": "Farmakoloji",
+              "date": "1970-01-13"
+            }
+          ]
+        },
+        {
+          "t": 90000,
+          "greet": 9,
+          "expect": {
+            "events": [
+              "say:morning",
+              "say:examCountdown(days=11,exam=Farmakoloji)"
+            ]
+          }
+        },
+        {
+          "t": 93600,
+          "restart": true
+        },
+        {
+          "t": 93600,
+          "greet": 9,
+          "expect": {
+            "events": [
+              "say:morning"
+            ]
+          }
+        },
+        {
+          "t": 180000,
+          "restart": true
+        },
+        {
+          "t": 180000,
+          "greet": 9,
+          "expect": {
+            "events": [
+              "say:morning",
+              "say:examCountdown(days=10,exam=Farmakoloji)"
+            ]
           }
         }
       ]

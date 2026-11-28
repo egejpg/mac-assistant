@@ -7,7 +7,9 @@ import { timerView, describeButton } from '../js/core/display.js';
 export function runScenario(spec, s) {
   const behavior = structuredClone(spec.behavior);
   for (const [section, values] of Object.entries(s.behavior ?? {})) Object.assign(behavior[section], values);
-  let engine = new AssistantEngine({ mapping: spec.mapping, behavior, now: 0 });
+  // Günler UTC'ye göre (t=0 → 1970-01-01): sonuç makinenin saat diliminden bağımsız.
+  const dayKeyOf = (t) => new Date(t * 1000).toISOString().slice(0, 10);
+  let engine = new AssistantEngine({ mapping: spec.mapping, behavior, now: 0, dayKeyOf });
   const input = {};
   for (const step of s.steps) {
     let events = [];
@@ -16,9 +18,10 @@ export function runScenario(spec, s) {
     if (step.restart) {
       // Uygulama kapanıp açıldı: yalnızca kaydedilen durum (JSON'dan geçirilmiş) ve oturum kaydı taşınır.
       const snapshot = JSON.parse(JSON.stringify(engine.snapshot()));
-      engine = new AssistantEngine({ mapping: spec.mapping, behavior, now: step.t, snapshot, focusLog: engine.focusLog });
+      engine = new AssistantEngine({ mapping: spec.mapping, behavior, now: step.t, snapshot, focusLog: engine.focusLog, exams: engine.exams, dayKeyOf });
     } else if (step.view) view = timerView(engine, spec.ui, step.t);
-    else if ('greet' in step) events = engine.greet(step.greet);
+    else if ('exams' in step) engine.exams = step.exams;
+    else if ('greet' in step) events = engine.greet(step.greet, step.t);
     else if ('timer' in step) events = engine.timer(step.timer, step.t);
     else if ('mode' in step) accepted = engine.setTimerMode(step.mode);
     else {
