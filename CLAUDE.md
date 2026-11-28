@@ -6,6 +6,15 @@ Tek bir kişiye hediye edilecek bir macOS masaüstü karakteri. Ekranın bir kö
 
 Uygulamayı kullanacak kişi **eczacılık öğrencisi**, kod yazmıyor. Ders çalışırken PDF açıyor (Önizleme), not alıyor ve kronometre çalıştırıyor. Varsayılan tarayıcısı Safari. Bütün durumlar, eşlemeler ve metinler buna göre seçildi. Kodlamaya özgü bir şey eklenmemeli. Karakteri repo sahibi çiziyor ve hazır oldukça `assets/sprites/` altına ekliyor.
 
+## Güncel durum (2026-11-29)
+
+**Bitenler (Windows'ta yapıldı ve test edildi):**
+- `core/` (AssistantCore): durum makinesi, uygulama/site eşleyici, kronometre, Pomodoro, çalışma kaydı ve ısı haritası verisi, notlar, JSON dosya deposu, mesaj şablonları, ayakta ↔ oturma geçiş oynatıcısı (`TransitionPlayer`). Swift testleri Windows'ta geçiyor (Swift 6.4.3).
+- `preview/`: tarayıcıda çalışan davranış prototipi ve JS çekirdeği. JS testleri ve tarayıcı senaryoları geçiyor.
+- `assets/sprites/`: sekiz durumun hepsi ve geçiş bulutu çizildi (128×128, ekranda 1,5 kat). Süreler `config/animations.json`'da.
+
+**Sıradaki adım:** `app/` altında macOS uygulaması (AppKit/SwiftUI katmanı). Henüz hiç yazılmadı ve yalnızca Mac'te derlenebiliyor. Kurulum adımları `app/README.md`'de, teknik notlar aşağıdaki "Mac'te yapılacaklar" bölümünde. Mac'e geçince ilk iş `cd core && swift test` ile çekirdeğin orada da geçtiğini doğrulamak.
+
 ## Temel kararlar
 
 - **Yapay zekâ çalışma anında kullanılmıyor.** Bütün animasyon kareleri önceden üretilip `assets/sprites/` altına konuyor.
