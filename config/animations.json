@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "_comment": "Her durum için assets/ altında yatay bir sprite şeridi (frame 0 en solda). durationsMs verilirse fps yerine kare başına süre kullanılır. 'placeholder' alanı yalnızca HTML önizleme içindir, sprite yoksa çizilir.",
+  "frameWidth": 64,
+  "frameHeight": 64,
+  "scale": 3,
+  "defaultFps": 6,
+  "transitionMs": 150,
+  "states": {
+    "reading":   { "sheet": "sprites/reading/sheet.png",   "frames": 4, "fps": 3, "loop": true, "placeholder": { "color": "#38b28a", "icon": "📚" } },
+    "writing":   { "sheet": "sprites/writing/sheet.png",   "frames": 6, "fps": 6, "loop": true, "placeholder": { "color": "#4f8cff", "icon": "✍️" } },
+    "watching":  { "sheet": "sprites/watching/sheet.png",  "frames": 4, "fps": 4, "loop": true, "placeholder": { "color": "#e0574f", "icon": "🎬" } },
+    "listening": { "sheet": "sprites/listening/sheet.png", "frames": 6, "fps": 6, "loop": true, "placeholder": { "color": "#a463f2", "icon": "🎧" } },
+    "focus":     { "sheet": "sprites/focus/sheet.png",     "frames": 4, "fps": 4, "loop": true, "placeholder": { "color": "#f0a020", "icon": "🧪" } },
+    "break":     { "sheet": "sprites/break/sheet.png",     "frames": 6, "fps": 5, "loop": true, "placeholder": { "color": "#2bb3c0", "icon": "☕" } },
+    "sleeping":  { "sheet": "sprites/sleeping/sheet.png",  "frames": 4, "fps": 2, "loop": true, "placeholder": { "color": "#6b7280", "icon": "💤" } },
+    "neutral":   { "sheet": "sprites/neutral/sheet.png",   "frames": 4, "fps": 3, "loop": true, "placeholder": { "color": "#8a9bb0", "icon": "🙂" } }
+  }
+}

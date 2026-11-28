@@ -1,0 +1,21 @@
+{
+  "_comment": "config/app-mapping.json'a karşı çalışır. Hem Swift (core) hem JS (preview) testleri bu dosyayı kullanır.",
+  "cases": [
+    { "name": "bundle id ile Önizleme (PDF)", "input": { "bundleId": "com.apple.Preview" }, "expect": "reading" },
+    { "name": "bundle id büyük-küçük harf duyarsız", "input": { "bundleId": "COM.SPOTIFY.CLIENT" }, "expect": "listening" },
+    { "name": "bundle id yoksa ad ile", "input": { "appName": "Microsoft Word" }, "expect": "writing" },
+    { "name": "Türkçe alias: Notlar", "input": { "appName": "Notlar" }, "expect": "writing" },
+    { "name": "Türkçe alias: Önizleme", "input": { "appName": "Önizleme" }, "expect": "reading" },
+    { "name": "bilinmeyen bundle id, bilinen ad", "input": { "bundleId": "com.example.unknown", "appName": "Goodnotes" }, "expect": "writing" },
+    { "name": "sunum okuma sayılır", "input": { "bundleId": "com.microsoft.Powerpoint" }, "expect": "reading" },
+    { "name": "Safari'de PDF", "input": { "bundleId": "com.apple.Safari", "windowTitle": "Farmakoloji_Hafta5.pdf" }, "expect": "reading" },
+    { "name": "Safari'de YouTube", "input": { "bundleId": "com.apple.Safari", "windowTitle": "Biyokimya ders 3 - YouTube" }, "expect": "watching" },
+    { "name": "YouTube Music, YouTube'dan önce eşleşir", "input": { "bundleId": "com.apple.Safari", "windowTitle": "YouTube Music" }, "expect": "listening" },
+    { "name": "Google Dokümanlar yazma sayılır", "input": { "bundleId": "com.apple.Safari", "windowTitle": "Staj raporu - Google Dokümanlar" }, "expect": "writing" },
+    { "name": "Instagram boşta sayılır", "input": { "bundleId": "com.apple.Safari", "windowTitle": "Instagram" }, "expect": "neutral" },
+    { "name": "tarayıcıda başlık yok", "input": { "bundleId": "com.apple.Safari" }, "expect": "reading" },
+    { "name": "site eşleşmesi büyük-küçük harf duyarsız, tarayıcı adla", "input": { "appName": "Chrome", "windowTitle": "NETFLIX" }, "expect": "watching" },
+    { "name": "bilinmeyen uygulama", "input": { "bundleId": "com.apple.finder", "appName": "Finder" }, "expect": "neutral" },
+    { "name": "boş girdi", "input": {}, "expect": "neutral" }
+  ]
+}

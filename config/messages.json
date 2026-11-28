@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "_comment": "Konuşma balonu metinleri. Her olaydan rastgele biri seçilir. {minutes} gibi yer tutucular uygulama tarafından doldurulur. 'personal': karakterin ara sıra kendiliğinden söylediği, o kişiye özel cümleler; buraya kişiye özel şeyler yaz.",
+  "events": {
+    "morning":         ["Günaydın! ☀️", "Günaydın, bugün de harika geçecek.", "Kahve hazır mı? ☕"],
+    "afternoon":       ["İyi öğleden sonralar!", "Öğle yemeğini yedin mi?"],
+    "evening":         ["İyi akşamlar 🌙", "Bugün çok çalıştın."],
+    "lateNight":       ["Saat geç oldu, biraz uyusan mı? 😴", "Uyku da hafızaya yazmanın bir parçası, biliyorsun."],
+
+    "stopwatchStart":  ["Hadi başlayalım 📚", "Kronometre çalışıyor, ben de buradayım.", "Bugünün konusu ne?"],
+    "stopwatchStop":   ["Bu oturumda {minutes} dakika çalıştın 👏", "{minutes} dakika, kaydettim!"],
+    "breakSuggested":  ["{minutes} dakikadır çalışıyorsun, 10 dakika mola? ☕", "Gözlerini dinlendirme zamanı. Biraz kalk, su iç 💧"],
+    "autoStopped":     ["Kronometreyi açık unuttun, ben kapattım 😊"],
+
+    "focusStart":      ["Hadi odaklanalım! 🎯", "25 dakika, sadece sen ve ders."],
+    "focusEnd":        ["Harika iş! Mola zamanı 🎉", "Bir pomodoro daha bitti!"],
+    "breakEnd":        ["Mola bitti, devam mı?", "Tazelendin mi? Hadi bakalım."],
+
+    "wake":            ["Ah, geldin! 👋", "Tekrar hoş geldin."],
+    "longActivity":    ["Uzun süredir aynı yerdesin, biraz su iç? 💧", "Gözlerini dinlendirmeyi unutma."],
+    "personal":        ["Seninle gurur duyuyorum.", "Bir gün harika bir eczacı olacaksın 💊", "Farmakoloji seni korkutmasın, sen ondan güçlüsün.", "Su içtin mi? Hidrasyon önemli, müstakbel eczacı 💧"]
+  }
+}

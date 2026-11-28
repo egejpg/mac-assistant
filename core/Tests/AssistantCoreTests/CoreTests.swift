@@ -1,0 +1,181 @@
+import XCTest
+@testable import AssistantCore
+
+final class ConfigTests: XCTestCase {
+    func testAllConfigFilesDecode() throws {
+        _ = try Repo.decode(MappingConfig.self, "config/app-mapping.json")
+        _ = try Repo.decode(BehaviorConfig.self, "config/behavior.json")
+        _ = try Repo.decode(AnimationConfig.self, "config/animations.json")
+        _ = try Repo.decode(MessagesConfig.self, "config/messages.json")
+    }
+
+    func testEveryStateHasAnimation() throws {
+        let anim = try Repo.decode(AnimationConfig.self, "config/animations.json")
+        for state in ActivityState.allCases {
+            let spec = try XCTUnwrap(anim.spec(for: state), "animasyon yok: \(state.rawValue)")
+            XCTAssertGreaterThan(spec.frames, 0, state.rawValue)
+        }
+    }
+
+    func testEveryGreetingEventHasMessages() throws {
+        let messages = try Repo.decode(MessagesConfig.self, "config/messages.json")
+        let required = ["morning", "afternoon", "evening", "lateNight",
+                        "stopwatchStart", "stopwatchStop", "breakSuggested", "autoStopped",
+                        "focusStart", "focusEnd", "breakEnd", "wake", "longActivity", "personal"]
+        for event in required {
+            XCTAssertFalse(messages.events[event, default: []].isEmpty, "mesaj yok: \(event)")
+        }
+    }
+
+    func testBehaviorBuildsStateMachineConfig() throws {
+        let behavior = try Repo.decode(BehaviorConfig.self, "config/behavior.json")
+        let sm = behavior.stateMachine
+        XCTAssertNil(sm.sleepThreshold(for: .watching), "video izlerken uyumaz")
+        XCTAssertEqual(sm.sleepThreshold(for: .neutral), behavior.idleSleepSeconds)
+        XCTAssertGreaterThan(sm.sleepThreshold(for: .reading) ?? 0, behavior.idleSleepSeconds, "PDF okurken daha geç uyur")
+        XCTAssertEqual(behavior.defaultTimerMode, .stopwatch)
+    }
+}
+
+final class AnimationTests: XCTestCase {
+    func testFixedFpsLoops() {
+        let spec = AnimationSpec(sheet: "x", frames: 4, fps: 4, loop: true)
+        XCTAssertEqual(spec.frameIndex(at: 0, defaultFps: 6), 0)
+        XCTAssertEqual(spec.frameIndex(at: 0.26, defaultFps: 6), 1)
+        XCTAssertEqual(spec.frameIndex(at: 0.99, defaultFps: 6), 3)
+        XCTAssertEqual(spec.frameIndex(at: 1.0, defaultFps: 6), 0)
+    }
+
+    func testNonLoopingHoldsLastFrame() {
+        XCTAssertEqual(AnimationSpec(sheet: "x", frames: 4, fps: 4, loop: false).frameIndex(at: 10, defaultFps: 6), 3)
+    }
+
+    func testPerFrameDurations() {
+        let spec = AnimationSpec(sheet: "x", frames: 3, loop: true, durationsMs: [100, 500, 100])
+        XCTAssertEqual(spec.frameIndex(at: 0.05, defaultFps: 6), 0)
+        XCTAssertEqual(spec.frameIndex(at: 0.3, defaultFps: 6), 1)
+        XCTAssertEqual(spec.frameIndex(at: 0.65, defaultFps: 6), 2)
+    }
+
+    func testFallsBackToDefaultFps() {
+        XCTAssertEqual(AnimationSpec(sheet: "x", frames: 2).frameIndex(at: 0.6, defaultFps: 2), 1)
+    }
+}
+
+final class FocusLogTests: XCTestCase {
+    private var calendar: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "Europe/Istanbul")!
+        return c
+    }
+
+    private func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: y, month: m, day: d, hour: h))!
+    }
+
+    func testDailyMinutesAndHeatmap() {
+        var log = FocusLog()
+        let start = date(2026, 11, 28, 10)
+        log.record(FocusSession(start: start, end: start.addingTimeInterval(1500), focusedSeconds: 1500, completed: true))
+        log.record(FocusSession(start: start.addingTimeInterval(3600), end: start.addingTimeInterval(4200), focusedSeconds: 600, completed: false))
+        log.record(FocusSession(start: start, end: start, focusedSeconds: 0, completed: false))
+        XCTAssertEqual(log.sessions.count, 2, "sıfır süreli oturum kaydedilmez")
+
+        XCTAssertEqual(log.dailyMinutes(calendar: calendar)["2026-11-28"], 35)
+
+        let days = log.heatmapDays(endingAt: date(2026, 11, 28, 23), weeks: 2, calendar: calendar)
+        XCTAssertEqual(days.count, 14)
+        XCTAssertEqual(days.last?.key, "2026-11-28")
+        XCTAssertEqual(days.last?.minutes, 35)
+        XCTAssertEqual(days.last?.level, 2)
+        XCTAssertEqual(days.first?.key, "2026-11-15")
+    }
+
+    func testLevels() {
+        XCTAssertEqual([0, 1, 24, 25, 49, 50, 99, 100].map(FocusLog.level(forMinutes:)), [0, 1, 1, 2, 2, 3, 3, 4])
+    }
+}
+
+final class NotebookTests: XCTestCase {
+    func testAddUpdateDeleteAndSort() {
+        var book = Notebook()
+        XCTAssertNil(book.add("   \n", now: at(0)), "boş not eklenmez")
+        let a = book.add("  süt al  ", now: at(10))!
+        let b = book.add("toplantı 15:00", now: at(20))!
+        XCTAssertEqual(a.text, "süt al")
+        XCTAssertEqual(book.sorted.map(\.id), [b.id, a.id])
+
+        XCTAssertTrue(book.update(id: a.id, text: "süt ve ekmek al", now: at(30)))
+        XCTAssertEqual(book.sorted.first?.text, "süt ve ekmek al")
+
+        XCTAssertTrue(book.delete(id: b.id))
+        XCTAssertFalse(book.delete(id: b.id))
+        XCTAssertEqual(book.notes.count, 1)
+    }
+}
+
+final class JSONFileStoreTests: XCTestCase {
+    func testRoundTripAndMissingFile() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AssistantCoreTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = JSONFileStore<Notebook>(url: dir.appendingPathComponent("nested").appendingPathComponent("notes.json"))
+
+        XCTAssertNil(try store.load())
+
+        var book = Notebook()
+        book.add("İlk not 🎉", now: at(1_700_000_000))
+        try store.save(book)
+        XCTAssertEqual(try store.load(), book)
+    }
+
+    func testStopwatchPersists() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AssistantCoreTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = JSONFileStore<Stopwatch>(url: dir.appendingPathComponent("stopwatch.json"))
+
+        var sw = Stopwatch(config: StopwatchConfig())
+        sw.start(now: at(1_700_000_000))
+        sw.pause(now: at(1_700_000_600))
+        try store.save(sw)
+        var restored = try XCTUnwrap(try store.load())
+        XCTAssertEqual(restored.elapsed(at: at(1_700_009_999)), 600, accuracy: 1e-9)
+        restored.start(now: at(1_700_001_000))
+        XCTAssertEqual(restored.elapsed(at: at(1_700_001_060)), 660, accuracy: 1e-9)
+    }
+
+    func testPomodoroTimerPersists() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AssistantCoreTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = JSONFileStore<PomodoroTimer>(url: dir.appendingPathComponent("pomodoro.json"))
+
+        var timer = PomodoroTimer(config: PomodoroConfig())
+        timer.start(now: at(1_700_000_000))
+        try store.save(timer)
+        let restored = try XCTUnwrap(try store.load())
+        XCTAssertEqual(restored.remaining(at: at(1_700_000_600)), 900, accuracy: 1e-9)
+    }
+}
+
+final class MessagesTests: XCTestCase {
+    func testGreetingEvent() {
+        XCTAssertEqual([4, 5, 11, 12, 17, 18, 22, 23].map(MessagesConfig.greetingEvent(hour:)),
+                       ["lateNight", "morning", "morning", "afternoon", "afternoon", "evening", "evening", "lateNight"])
+    }
+
+    func testPick() {
+        let config = MessagesConfig(version: 1, events: ["a": ["x", "y"], "empty": []])
+        var rng = SplitMix64(seed: 42)
+        let picked = config.pick(event: "a", using: &rng)
+        XCTAssertTrue(["x", "y"].contains(picked ?? ""))
+        XCTAssertNil(config.pick(event: "empty", using: &rng))
+        XCTAssertNil(config.pick(event: "missing", using: &rng))
+    }
+
+    func testTemplateFill() {
+        let config = MessagesConfig(version: 1, events: ["t": ["{minutes} dk, {missing}"]])
+        XCTAssertEqual(config.pick(event: "t", values: ["minutes": "52"]), "52 dk, {missing}")
+    }
+}

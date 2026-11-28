@@ -1,0 +1,60 @@
+{
+  "version": 2,
+  "_comment": "Ön plandaki uygulama → karakter durumu. Önce bundleId, sonra ad/alias (büyük-küçük harf duyarsız) eşleşir. Tarayıcılarda sekme başlığı 'sites' listesinde sırayla aranır, ilk eşleşen kazanır; eşleşmezse browserDefaultState (okuyor). Mac'te bundle ID doğrulamak için: osascript -e 'id of app \"Uygulama Adı\"'",
+  "defaultState": "neutral",
+  "browserDefaultState": "reading",
+  "apps": [
+    { "name": "Preview", "aliases": ["Önizleme"], "bundleId": "com.apple.Preview", "state": "reading" },
+    { "name": "Adobe Acrobat Reader", "aliases": ["Acrobat Reader"], "bundleId": "com.adobe.Reader", "state": "reading" },
+    { "name": "Adobe Acrobat", "aliases": ["Acrobat"], "bundleId": "com.adobe.Acrobat.Pro", "state": "reading" },
+    { "name": "PDF Expert", "bundleId": "com.readdle.PDFExpert-Mac", "state": "reading" },
+    { "name": "Skim", "bundleId": "net.sourceforge.skim-app.skim", "state": "reading" },
+    { "name": "Books", "aliases": ["Kitaplar"], "bundleId": "com.apple.iBooksX", "state": "reading" },
+    { "name": "Kindle", "bundleId": null, "state": "reading" },
+    { "name": "Microsoft PowerPoint", "aliases": ["PowerPoint"], "bundleId": "com.microsoft.Powerpoint", "state": "reading" },
+    { "name": "Keynote", "bundleId": "com.apple.iWork.Keynote", "state": "reading" },
+
+    { "name": "Notes", "aliases": ["Notlar"], "bundleId": "com.apple.Notes", "state": "writing" },
+    { "name": "Microsoft Word", "aliases": ["Word"], "bundleId": "com.microsoft.Word", "state": "writing" },
+    { "name": "Pages", "bundleId": "com.apple.iWork.Pages", "state": "writing" },
+    { "name": "TextEdit", "aliases": ["Metin Düzenleyici"], "bundleId": "com.apple.TextEdit", "state": "writing" },
+    { "name": "Notion", "bundleId": "notion.id", "state": "writing" },
+    { "name": "Microsoft OneNote", "aliases": ["OneNote"], "bundleId": "com.microsoft.onenote.mac", "state": "writing" },
+    { "name": "Obsidian", "bundleId": "md.obsidian", "state": "writing" },
+    { "name": "Goodnotes", "aliases": ["GoodNotes"], "bundleId": null, "state": "writing" },
+    { "name": "Notability", "bundleId": null, "state": "writing" },
+
+    { "name": "QuickTime Player", "bundleId": "com.apple.QuickTimePlayerX", "state": "watching" },
+    { "name": "IINA", "bundleId": "com.colliderli.iina", "state": "watching" },
+    { "name": "VLC", "bundleId": "org.videolan.vlc", "state": "watching" },
+
+    { "name": "Music", "aliases": ["Müzik"], "bundleId": "com.apple.Music", "state": "listening" },
+    { "name": "Spotify", "bundleId": "com.spotify.client", "state": "listening" }
+  ],
+  "browsers": [
+    { "name": "Safari", "bundleId": "com.apple.Safari" },
+    { "name": "Google Chrome", "aliases": ["Chrome"], "bundleId": "com.google.Chrome" },
+    { "name": "Arc", "bundleId": "company.thebrowser.Browser" },
+    { "name": "Brave Browser", "aliases": ["Brave"], "bundleId": "com.brave.Browser" },
+    { "name": "Microsoft Edge", "aliases": ["Edge"], "bundleId": "com.microsoft.edgemac" },
+    { "name": "Firefox", "bundleId": "org.mozilla.firefox" }
+  ],
+  "sites": [
+    { "match": "YouTube Music", "state": "listening" },
+    { "match": "Spotify", "state": "listening" },
+    { "match": "YouTube", "state": "watching" },
+    { "match": "Netflix", "state": "watching" },
+    { "match": "Prime Video", "state": "watching" },
+    { "match": "Disney+", "state": "watching" },
+    { "match": "HBO Max", "state": "watching" },
+    { "match": "BluTV", "state": "watching" },
+    { "match": "Exxen", "state": "watching" },
+    { "match": "TikTok", "state": "watching" },
+    { "match": "Google Dokümanlar", "state": "writing" },
+    { "match": "Google Docs", "state": "writing" },
+    { "match": "Notion", "state": "writing" },
+    { "match": "OneNote", "state": "writing" },
+    { "match": "Instagram", "state": "neutral" },
+    { "match": "WhatsApp", "state": "neutral" }
+  ]
+}

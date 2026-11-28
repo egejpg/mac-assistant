@@ -1,0 +1,9 @@
+{
+  "name": "mac-assistant-preview",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\"",
+    "serve": "node serve.js"
+  }
+}

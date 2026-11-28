@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mac Asistanı — Önizleme</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="boot-error" class="boot-error" hidden>
+    <h1>Ayar dosyaları okunamadı</h1>
+    <p>Bu sayfayı doğrudan dosyadan açtın büyük ihtimalle. Repo kökünde şunu çalıştır:</p>
+    <pre>node preview/serve.js</pre>
+    <p>sonra <a href="http://localhost:5173/preview/">http://localhost:5173/preview/</a> adresini aç.</p>
+    <p class="muted" id="boot-error-detail"></p>
+  </div>
+
+  <main class="layout">
+    <section class="desktop" id="desktop">
+      <header class="menubar">
+        <span class="menubar-title">Asistan önizleme</span>
+        <span class="menubar-right">
+          <span id="mb-pomo" class="mb-pomo" hidden></span>
+          <span id="mb-state" class="mb-state"></span>
+          <span id="mb-clock" class="mb-clock"></span>
+        </span>
+      </header>
+
+      <div class="toast" id="toast" role="status" aria-live="polite">
+        <strong id="toast-title"></strong>
+        <span id="toast-body"></span>
+      </div>
+
+      <div class="pet" id="pet" title="Tıkla: not defteri · Sürükle: taşı">
+        <div class="bubble" id="bubble" role="status" aria-live="polite"></div>
+        <canvas id="pet-canvas" aria-label="Karakter"></canvas>
+      </div>
+
+      <div class="notes" id="notes" hidden>
+        <div class="notes-head">
+          <strong>Notlar</strong>
+          <button class="icon-btn" id="notes-close" aria-label="Kapat">×</button>
+        </div>
+        <textarea id="note-new" rows="2" placeholder="Yeni not… (Ctrl+Enter ile ekle)"></textarea>
+        <ul class="notes-list" id="notes-list"></ul>
+      </div>
+
+      <p class="desktop-hint">Karaktere tıkla ya da <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> → not defteri</p>
+    </section>
+
+    <aside class="sidebar">
+      <section class="panel">
+        <h2>Simülasyon</h2>
+        <label class="field">
+          <span>Öndeki uygulama</span>
+          <select id="app-select"></select>
+        </label>
+        <label class="field">
+          <span>Pencere / sekme başlığı <em class="muted" id="title-hint"></em></span>
+          <input id="title-input" type="text" placeholder="ör. Farmakoloji_Hafta5.pdf">
+        </label>
+        <div class="chips" id="title-presets"></div>
+
+        <div class="row">
+          <span class="label">Boşta</span>
+          <span id="idle-readout" class="mono"></span>
+        </div>
+        <div class="btn-row">
+          <button id="btn-input">Hareket et</button>
+          <button id="btn-idle-1">+1 dk</button>
+          <button id="btn-idle-5">+5 dk</button>
+        </div>
+
+        <div class="row">
+          <span class="label">Zaman hızı</span>
+          <div class="segmented" id="speed">
+            <button data-speed="1" class="active">1×</button>
+            <button data-speed="10">10×</button>
+            <button data-speed="60">60×</button>
+            <button data-speed="300">300×</button>
+          </div>
+        </div>
+
+        <label class="check">
+          <input type="checkbox" id="click-through">
+          <span>Kilitle (tıklamalar karakterin içinden geçer, sürüklenemez)</span>
+        </label>
+      </section>
+
+      <section class="panel">
+        <h2>Durum</h2>
+        <dl class="kv">
+          <dt>Eşleşen aktivite</dt><dd id="dbg-activity"></dd>
+          <dt>Hedef</dt><dd id="dbg-target"></dd>
+          <dt>Gösterilen</dt><dd id="dbg-current"></dd>
+          <dt>Bekleyen geçiş</dt><dd id="dbg-pending"></dd>
+        </dl>
+      </section>
+
+      <section class="panel">
+        <div class="row">
+          <h2>Zamanlayıcı</h2>
+          <div class="segmented" id="timer-mode">
+            <button data-mode="stopwatch">Kronometre</button>
+            <button data-mode="pomodoro">Pomodoro</button>
+          </div>
+        </div>
+        <div class="pomo">
+          <div class="pomo-phase" id="timer-phase"></div>
+          <div class="pomo-time mono" id="timer-time"></div>
+          <div class="muted pomo-meta" id="timer-meta"></div>
+        </div>
+        <div class="btn-row">
+          <button id="timer-start" class="primary">Başlat</button>
+          <button id="timer-pause">Mola ver</button>
+          <button id="timer-stop">Bitir</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Çalışma haritası</h2>
+        <div class="heatmap" id="heatmap"></div>
+        <div class="heat-legend">
+          <span class="muted">Az</span>
+          <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i>
+          <span class="muted">Çok</span>
+        </div>
+        <p class="muted" id="heat-summary"></p>
+        <div class="btn-row">
+          <button id="heat-demo">Demo veri</button>
+          <button id="heat-clear">Temizle</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Konuşma balonları</h2>
+        <div class="btn-row">
+          <select id="msg-event"></select>
+          <button id="msg-show">Göster</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

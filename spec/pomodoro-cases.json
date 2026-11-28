@@ -1,0 +1,65 @@
+{
+  "_comment": "Pomodoro senaryoları. t saniye. action: start | pause | resume | stop | tick. expect alanlarının hepsi isteğe bağlı: phase, remaining, running, signal, events (olay tipleri sırayla), session (olaylardaki ilk oturum).",
+  "config": { "focusMinutes": 25, "shortBreakMinutes": 5, "longBreakMinutes": 15, "longBreakEvery": 2 },
+  "scenarios": [
+    {
+      "name": "tam döngü",
+      "steps": [
+        { "t": 0, "action": "start", "expect": { "phase": "focus", "remaining": 1500, "running": true, "signal": "focus", "events": ["focusStarted"] } },
+        { "t": 1499, "action": "tick", "expect": { "phase": "focus", "remaining": 1, "events": [] } },
+        { "t": 1500, "action": "tick", "expect": { "phase": "shortBreak", "remaining": 300, "signal": "break", "events": ["focusCompleted", "breakStarted"], "session": { "start": 0, "end": 1500, "focusedSeconds": 1500, "completed": true } } },
+        { "t": 1800, "action": "tick", "expect": { "phase": "idle", "remaining": 1500, "running": false, "signal": "none", "events": ["breakCompleted"] } }
+      ]
+    },
+    {
+      "name": "her 2 odakta bir uzun mola",
+      "steps": [
+        { "t": 0, "action": "start" },
+        { "t": 1500, "action": "tick", "expect": { "phase": "shortBreak" } },
+        { "t": 1800, "action": "tick", "expect": { "phase": "idle" } },
+        { "t": 1800, "action": "start" },
+        { "t": 3300, "action": "tick", "expect": { "phase": "longBreak", "remaining": 900, "events": ["focusCompleted", "breakStarted"] } }
+      ]
+    },
+    {
+      "name": "duraklat ve devam et",
+      "steps": [
+        { "t": 0, "action": "start" },
+        { "t": 600, "action": "pause", "expect": { "phase": "focus", "remaining": 900, "running": false, "signal": "none" } },
+        { "t": 5000, "action": "tick", "expect": { "phase": "focus", "remaining": 900, "events": [] } },
+        { "t": 5000, "action": "resume", "expect": { "remaining": 900, "running": true, "signal": "focus" } },
+        { "t": 5900, "action": "tick", "expect": { "phase": "shortBreak", "events": ["focusCompleted", "breakStarted"], "session": { "start": 0, "end": 5900, "focusedSeconds": 1500, "completed": true } } }
+      ]
+    },
+    {
+      "name": "odak ortasında durdurma yarım oturum kaydeder",
+      "steps": [
+        { "t": 0, "action": "start" },
+        { "t": 600, "action": "stop", "expect": { "phase": "idle", "running": false, "events": ["focusAbandoned"], "session": { "start": 0, "end": 600, "focusedSeconds": 600, "completed": false } } }
+      ]
+    },
+    {
+      "name": "uzun aradan sonra (Mac uykusu) yetişir",
+      "steps": [
+        { "t": 0, "action": "start" },
+        { "t": 10000, "action": "tick", "expect": { "phase": "idle", "events": ["focusCompleted", "breakStarted", "breakCompleted"] } }
+      ]
+    },
+    {
+      "name": "mola sırasında başlatmak molayı atlar",
+      "steps": [
+        { "t": 0, "action": "start" },
+        { "t": 1500, "action": "tick" },
+        { "t": 1600, "action": "start", "expect": { "phase": "focus", "remaining": 1500, "events": ["focusStarted"] } }
+      ]
+    },
+    {
+      "name": "molada durdurmak oturum kaydetmez",
+      "steps": [
+        { "t": 0, "action": "start" },
+        { "t": 1500, "action": "tick" },
+        { "t": 1600, "action": "stop", "expect": { "phase": "idle", "events": [] } }
+      ]
+    }
+  ]
+}

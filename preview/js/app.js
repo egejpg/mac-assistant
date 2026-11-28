@@ -1,0 +1,601 @@
+// Önizleme arayüzü. Davranış mantığı js/core/ altındadır (Swift paketindeki AssistantCore'un aynası);
+// bu dosya yalnızca Mac'te AppKit/SwiftUI'nin yapacağı işi (pencere, çizim, girdi) taklit eder.
+import { createMapper } from './core/mapper.js';
+import { ACTIVITY_STATES, StateMachine } from './core/stateMachine.js';
+import { PomodoroTimer } from './core/pomodoro.js';
+import { Stopwatch } from './core/stopwatch.js';
+import { frameIndex } from './core/animation.js';
+import { dayKey, heatmapDays, dailyMinutes } from './core/focusLog.js';
+import { greetingEvent, pickMessage } from './core/messages.js';
+
+const $ = (sel) => document.querySelector(sel);
+const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+
+// ---------- Ayarlar ----------
+async function loadConfig() {
+  const names = ['app-mapping', 'behavior', 'animations', 'messages'];
+  const data = await Promise.all(names.map(async (name) => {
+    const res = await fetch(`../config/${name}.json`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`${name}.json: HTTP ${res.status}`);
+    return res.json();
+  }));
+  return Object.fromEntries(names.map((n, i) => [n, data[i]]));
+}
+
+let cfg;
+try {
+  cfg = await loadConfig();
+} catch (err) {
+  $('#boot-error').hidden = false;
+  $('#boot-error-detail').textContent = String(err);
+  throw err;
+}
+
+const mapping = cfg['app-mapping'];
+const behavior = cfg.behavior;
+const anim = cfg.animations;
+const messages = cfg.messages;
+
+const STATE_LABELS = {
+  reading: 'Okuyor', writing: 'Not alıyor', watching: 'İzliyor', listening: 'Dinliyor',
+  focus: 'Çalışıyor', break: 'Molada', sleeping: 'Uyuyor', neutral: 'Uyanık',
+};
+const PHASE_LABELS = { idle: 'Hazır', focus: 'Odak', shortBreak: 'Kısa mola', longBreak: 'Uzun mola' };
+const stateIcon = (s) => anim.states[s]?.placeholder?.icon ?? '';
+const stateText = (s) => `${stateIcon(s)} ${STATE_LABELS[s] ?? s}`.trim();
+
+// ---------- Çekirdek ----------
+const stateFor = createMapper(mapping);
+const machine = new StateMachine(behavior);
+const pomo = new PomodoroTimer(behavior.pomodoro);
+const stopwatch = new Stopwatch(behavior.stopwatch);
+let timerMode = behavior.defaultTimerMode ?? 'stopwatch';
+const timerSignal = () => (timerMode === 'stopwatch' ? stopwatch.signal : pomo.signal);
+
+const sim = { now: Date.now() / 1000, speed: 1, lastInput: Date.now() / 1000 };
+const markInput = () => { sim.lastInput = sim.now; };
+
+// ---------- Kalıcı veri (Mac'te JSONFileStore) ----------
+const store = {
+  get(key, fallback) {
+    try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+  },
+  set(key, value) { localStorage.setItem(key, JSON.stringify(value)); },
+};
+const KEYS = { notes: 'macAssistant.notes', focusLog: 'macAssistant.focusLog', petPos: 'macAssistant.petPos' };
+
+// ---------- Simülasyon kontrolleri ----------
+const appChoices = [
+  ...mapping.apps.map((a) => ({ label: `${a.name} → ${a.state}`, bundleId: a.bundleId, appName: a.name, browser: false, group: 'Uygulamalar' })),
+  ...mapping.browsers.map((b) => ({ label: b.name, bundleId: b.bundleId, appName: b.name, browser: true, group: 'Tarayıcılar' })),
+  { label: 'Finder (eşleşmesiz)', bundleId: 'com.apple.finder', appName: 'Finder', browser: false, group: 'Diğer' },
+];
+const appSelect = $('#app-select');
+for (const group of ['Uygulamalar', 'Tarayıcılar', 'Diğer']) {
+  const og = document.createElement('optgroup');
+  og.label = group;
+  appChoices.forEach((c, i) => {
+    if (c.group !== group) return;
+    og.append(new Option(c.label, String(i)));
+  });
+  appSelect.append(og);
+}
+appSelect.value = String(appChoices.findIndex((c) => c.appName === 'Preview'));
+
+const titleInput = $('#title-input');
+const titlePresets = ['Farmakoloji_Hafta5.pdf', 'Biyokimya ders 3 - YouTube', 'Staj raporu - Google Dokümanlar', 'PubMed', 'Instagram', 'YouTube Music'];
+for (const t of titlePresets) {
+  const b = document.createElement('button');
+  b.textContent = t;
+  b.addEventListener('click', () => { titleInput.value = t; markInput(); });
+  $('#title-presets').append(b);
+}
+
+const currentChoice = () => appChoices[Number(appSelect.value)];
+const currentInput = () => {
+  const c = currentChoice();
+  return { bundleId: c.bundleId ?? undefined, appName: c.appName, windowTitle: titleInput.value || undefined };
+};
+const refreshTitleHint = () => {
+  const browser = currentChoice().browser;
+  titleInput.disabled = !browser;
+  setText($('#title-hint'), browser ? '' : '(yalnızca tarayıcılarda okunur)');
+};
+appSelect.addEventListener('change', () => { markInput(); refreshTitleHint(); });
+titleInput.addEventListener('input', markInput);
+refreshTitleHint();
+
+$('#btn-input').addEventListener('click', markInput);
+$('#btn-idle-1').addEventListener('click', () => { sim.lastInput -= 60; });
+$('#btn-idle-5').addEventListener('click', () => { sim.lastInput -= 300; });
+
+for (const b of document.querySelectorAll('#speed button')) {
+  b.addEventListener('click', () => {
+    sim.speed = Number(b.dataset.speed);
+    document.querySelectorAll('#speed button').forEach((x) => x.classList.toggle('active', x === b));
+  });
+}
+
+// ---------- Karakter çizimi ----------
+const pet = $('#pet');
+const canvas = $('#pet-canvas');
+const ctx = canvas.getContext('2d');
+canvas.width = anim.frameWidth;
+canvas.height = anim.frameHeight;
+canvas.style.width = `${anim.frameWidth * anim.scale}px`;
+canvas.style.height = `${anim.frameHeight * anim.scale}px`;
+ctx.imageSmoothingEnabled = false;
+
+/** Gerçek sprite şeritleri; yüklenemeyenler için yer tutucu çizilir. */
+const sheets = {};
+for (const [state, spec] of Object.entries(anim.states)) {
+  const img = new Image();
+  img.onload = () => { sheets[state] = img; };
+  img.src = `../assets/${spec.sheet}`;
+}
+
+function shade(hex, amount) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = (v) => Math.max(0, Math.min(255, Math.round(v + 255 * amount)));
+  return `rgb(${c(n >> 16)}, ${c((n >> 8) & 255)}, ${c(n & 255)})`;
+}
+
+function drawPlaceholder(state, spec, i) {
+  const color = spec.placeholder?.color ?? '#8a9bb0';
+  const phase = spec.frames > 1 ? i / spec.frames : 0;
+  const bob = state === 'sleeping' ? 0 : Math.round(Math.sin(phase * Math.PI * 2) * 2);
+  const breathe = state === 'sleeping' ? (i % 2) : 0;
+
+  // gölge
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillRect(18, 58, 28, 3);
+  // ayaklar
+  ctx.fillStyle = shade(color, -0.25);
+  ctx.fillRect(22, 52, 7, 5);
+  ctx.fillRect(35, 52, 7, 5);
+  // gövde
+  const top = 18 + bob - breathe;
+  ctx.fillStyle = shade(color, -0.3);
+  ctx.beginPath(); ctx.roundRect(14, top, 36, 38 - bob + breathe, 10); ctx.fill();
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.roundRect(15, top + 1, 34, 36 - bob + breathe, 9); ctx.fill();
+  ctx.fillStyle = shade(color, 0.15);
+  ctx.fillRect(19, top + 4, 8, 3);
+
+  // gözler
+  const eyeY = top + 13;
+  const blink = (state === 'neutral' || state === 'reading') && i === spec.frames - 1;
+  if (state === 'sleeping' || blink) {
+    ctx.fillStyle = '#1b1d22';
+    ctx.fillRect(22, eyeY + 2, 6, 1);
+    ctx.fillRect(36, eyeY + 2, 6, 1);
+  } else {
+    const look = state === 'reading' || state === 'writing' ? 1 + (state === 'writing' ? i % 2 : 0) : 0;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(22, eyeY, 6, 6);
+    ctx.fillRect(36, eyeY, 6, 6);
+    ctx.fillStyle = '#1b1d22';
+    ctx.fillRect(24, eyeY + 2 + look, 3, 3);
+    ctx.fillRect(38, eyeY + 2 + look, 3, 3);
+  }
+  // ağız
+  ctx.fillStyle = '#1b1d22';
+  if (state === 'focus') ctx.fillRect(29, eyeY + 10, 6, 1);
+  else if (state !== 'sleeping') { ctx.fillRect(29, eyeY + 10, 1, 1); ctx.fillRect(30, eyeY + 11, 4, 1); ctx.fillRect(34, eyeY + 10, 1, 1); }
+
+  // durum simgesi
+  ctx.font = '12px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+  ctx.textBaseline = 'top';
+  if (state === 'sleeping') {
+    ctx.fillStyle = '#e7e9ee';
+    ctx.font = 'bold 9px sans-serif';
+    ctx.fillText('z', 48, 14 - i * 2);
+    if (i >= 2) ctx.fillText('z', 53, 8 - (i - 2) * 2);
+  } else if (spec.placeholder?.icon) {
+    ctx.fillText(spec.placeholder.icon, 47, 2 + (i % 2));
+  }
+}
+
+let realClock = 0;
+let stateStartedReal = 0;
+function drawCharacter(state) {
+  const spec = anim.states[state];
+  const i = frameIndex(spec, realClock - stateStartedReal, anim.defaultFps);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const sheet = sheets[state];
+  if (sheet) ctx.drawImage(sheet, i * anim.frameWidth, 0, anim.frameWidth, anim.frameHeight, 0, 0, anim.frameWidth, anim.frameHeight);
+  else drawPlaceholder(state, spec, i);
+}
+
+// ---------- Sürükleme, kilit, konum ----------
+const desktop = $('#desktop');
+function placePet(x, y) {
+  const r = desktop.getBoundingClientRect();
+  const pw = pet.offsetWidth, ph = pet.offsetHeight;
+  x = Math.max(0, Math.min(r.width - pw, x));
+  y = Math.max(28, Math.min(r.height - ph, y));
+  pet.style.left = `${x}px`;
+  pet.style.top = `${y}px`;
+  if (!notesEl.hidden) placeNotes();
+  return { x, y };
+}
+
+let drag = null;
+pet.addEventListener('pointerdown', (e) => {
+  pet.setPointerCapture(e.pointerId);
+  drag = { sx: e.clientX, sy: e.clientY, ox: pet.offsetLeft, oy: pet.offsetTop, moved: false };
+  markInput();
+});
+pet.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+  if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+  drag.moved = true;
+  pet.classList.add('dragging');
+  placePet(drag.ox + dx, drag.oy + dy);
+});
+pet.addEventListener('pointerup', () => {
+  if (!drag) return;
+  pet.classList.remove('dragging');
+  if (drag.moved) store.set(KEYS.petPos, { x: pet.offsetLeft, y: pet.offsetTop });
+  else toggleNotes();
+  drag = null;
+});
+
+$('#click-through').addEventListener('change', (e) => pet.classList.toggle('locked', e.target.checked));
+
+// ---------- Konuşma balonu ve bildirim ----------
+const bubble = $('#bubble');
+let bubbleTimer;
+function say(event, values = {}) {
+  const text = pickMessage(messages, event, values);
+  if (!text) return;
+  bubble.textContent = text;
+  bubble.classList.add('show');
+  clearTimeout(bubbleTimer);
+  bubbleTimer = setTimeout(() => bubble.classList.remove('show'), 5000);
+}
+
+const toast = $('#toast');
+let toastTimer;
+function notify(title, body) {
+  setText($('#toast-title'), title);
+  setText($('#toast-body'), body);
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 4500);
+}
+
+const msgSelect = $('#msg-event');
+for (const ev of Object.keys(messages.events)) msgSelect.append(new Option(ev, ev));
+$('#msg-show').addEventListener('click', () => say(msgSelect.value, { minutes: 50 }));
+
+// ---------- Not defteri (Mac'te Notebook + JSONFileStore) ----------
+const notesEl = $('#notes');
+const notesList = $('#notes-list');
+const newNote = $('#note-new');
+let notebook = store.get(KEYS.notes, { notes: [] });
+const saveNotes = () => store.set(KEYS.notes, notebook);
+
+function autosize(t) { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; }
+
+function renderNotes() {
+  notesList.replaceChildren();
+  const sorted = [...notebook.notes].sort((a, b) => b.updatedAt - a.updatedAt);
+  for (const note of sorted) {
+    const li = document.createElement('li');
+    const t = document.createElement('textarea');
+    t.rows = 1;
+    t.value = note.text;
+    t.addEventListener('input', () => {
+      note.text = t.value;
+      note.updatedAt = Date.now() / 1000;
+      autosize(t);
+      saveNotes();
+    });
+    const del = document.createElement('button');
+    del.className = 'icon-btn';
+    del.textContent = '×';
+    del.setAttribute('aria-label', 'Notu sil');
+    del.addEventListener('click', () => {
+      notebook.notes = notebook.notes.filter((n) => n.id !== note.id);
+      saveNotes();
+      renderNotes();
+    });
+    li.append(t, del);
+    notesList.append(li);
+    requestAnimationFrame(() => autosize(t));
+  }
+}
+
+function addNote() {
+  const text = newNote.value.trim();
+  if (!text) return;
+  const now = Date.now() / 1000;
+  notebook.notes.push({ id: crypto.randomUUID(), text, createdAt: now, updatedAt: now });
+  newNote.value = '';
+  saveNotes();
+  renderNotes();
+}
+
+function placeNotes() {
+  const r = desktop.getBoundingClientRect();
+  const nw = notesEl.offsetWidth || 280, nh = notesEl.offsetHeight || 200;
+  let x = pet.offsetLeft + pet.offsetWidth + 12;
+  if (x + nw > r.width) x = pet.offsetLeft - nw - 12;
+  const y = Math.max(36, Math.min(r.height - nh - 8, pet.offsetTop));
+  notesEl.style.left = `${Math.max(8, x)}px`;
+  notesEl.style.top = `${y}px`;
+}
+
+function toggleNotes(force) {
+  const open = force ?? notesEl.hidden;
+  notesEl.hidden = !open;
+  if (open) { renderNotes(); placeNotes(); newNote.focus(); }
+}
+
+notesEl.addEventListener('input', markInput);
+newNote.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); addNote(); }
+});
+$('#notes-close').addEventListener('click', () => toggleNotes(false));
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'n') { e.preventDefault(); toggleNotes(); }
+  if (e.key === 'Escape' && !notesEl.hidden) toggleNotes(false);
+});
+
+// ---------- Zamanlayıcı: kronometre (varsayılan) ve pomodoro ----------
+let focusLog = store.get(KEYS.focusLog, { sessions: [] });
+const recordSession = (s) => {
+  if (s.focusedSeconds <= 0) return;
+  focusLog.sessions.push(s);
+  store.set(KEYS.focusLog, focusLog);
+  renderHeatmap();
+};
+const minutesOf = (sec) => Math.floor(sec / 60);
+
+function handleTimerEvents(events) {
+  for (const ev of events) {
+    switch (ev.type) {
+      // kronometre
+      case 'started': say('stopwatchStart'); break;
+      case 'stopped':
+        recordSession(ev.session);
+        notify('Oturum kaydedildi', `${minutesOf(ev.session.focusedSeconds)} dakika çalıştın.`);
+        say('stopwatchStop', { minutes: minutesOf(ev.session.focusedSeconds) });
+        break;
+      case 'autoStopped':
+        recordSession(ev.session);
+        say('autoStopped');
+        break;
+      case 'breakSuggested': {
+        const minutes = minutesOf(stopwatch.elapsed(sim.now));
+        notify('Mola zamanı', `${minutes} dakikadır çalışıyorsun.`);
+        say('breakSuggested', { minutes });
+        break;
+      }
+      // pomodoro
+      case 'focusStarted': say('focusStart'); break;
+      case 'focusCompleted':
+        recordSession(ev.session);
+        notify('Odak tamamlandı', 'Mola zamanı. Biraz kalk, esne.');
+        say('focusEnd');
+        break;
+      case 'focusAbandoned': recordSession(ev.session); break;
+      case 'breakCompleted':
+        notify('Mola bitti', 'Yeni bir odak oturumuna hazır mısın?');
+        say('breakEnd');
+        break;
+    }
+  }
+}
+
+const timerBusy = () => stopwatch.isActive || pomo.phase !== 'idle';
+const modeButtons = document.querySelectorAll('#timer-mode button');
+for (const b of modeButtons) {
+  b.addEventListener('click', () => { if (!timerBusy()) timerMode = b.dataset.mode; });
+}
+
+// Zamanlayıcıya tıklamak da klavye/fare girdisidir (Mac'te menü çubuğuna tıklamak boşta sayacını sıfırlar).
+$('#timer-start').addEventListener('click', () => {
+  markInput();
+  handleTimerEvents(timerMode === 'stopwatch' ? stopwatch.start(sim.now) : pomo.start(sim.now));
+});
+$('#timer-pause').addEventListener('click', () => {
+  markInput();
+  if (timerMode === 'stopwatch') handleTimerEvents(stopwatch.pause(sim.now));
+  else handleTimerEvents(pomo.isPaused ? pomo.resume(sim.now) : pomo.pause(sim.now));
+});
+$('#timer-stop').addEventListener('click', () => {
+  markInput();
+  handleTimerEvents(timerMode === 'stopwatch' ? stopwatch.stop(sim.now) : pomo.stop(sim.now));
+});
+
+const fmt = (sec) => {
+  const s = Math.ceil(sec);
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+};
+const fmtLong = (sec) => {
+  const s = Math.floor(sec);
+  const h = Math.floor(s / 3600);
+  return h > 0 ? `${h}:${fmt(s % 3600)}` : fmt(s);
+};
+
+function renderTimer() {
+  const busy = timerBusy();
+  modeButtons.forEach((b) => {
+    b.classList.toggle('active', b.dataset.mode === timerMode);
+    b.disabled = busy && b.dataset.mode !== timerMode;
+  });
+  const start = $('#timer-start'), pause = $('#timer-pause'), stop = $('#timer-stop');
+  const mb = $('#mb-pomo');
+
+  if (timerMode === 'stopwatch') {
+    const sw = behavior.stopwatch;
+    setText($('#timer-phase'), stopwatch.isRunning ? 'Çalışıyor' : stopwatch.isActive ? 'Molada' : 'Hazır');
+    setText($('#timer-time'), fmtLong(stopwatch.elapsed(sim.now)));
+    setText($('#timer-meta'), `${sw.breakReminderMinutes} dk'da bir mola önerir · ${sw.autoStopPausedMinutes} dk molada kalırsa kapanır`);
+    start.disabled = stopwatch.isRunning;
+    setText(start, stopwatch.isActive ? 'Devam et' : 'Başlat');
+    pause.disabled = !stopwatch.isRunning;
+    setText(pause, 'Mola ver');
+    stop.disabled = !stopwatch.isActive;
+    mb.hidden = !stopwatch.isActive;
+    if (!mb.hidden) setText(mb, `⏱ ${fmtLong(stopwatch.elapsed(sim.now))}`);
+    return;
+  }
+
+  const phase = pomo.isPaused ? `${PHASE_LABELS[pomo.phase]} · duraklatıldı` : PHASE_LABELS[pomo.phase];
+  setText($('#timer-phase'), phase);
+  setText($('#timer-time'), fmt(pomo.remaining(sim.now)));
+  const c = behavior.pomodoro;
+  setText($('#timer-meta'), `${c.focusMinutes}/${c.shortBreakMinutes} dk · her ${c.longBreakEvery} odakta ${c.longBreakMinutes} dk · tamamlanan: ${pomo.completedFocusCount}`);
+  start.disabled = pomo.phase === 'focus';
+  setText(start, pomo.phase === 'idle' || pomo.phase === 'focus' ? 'Başlat' : 'Molayı atla');
+  pause.disabled = !(pomo.isRunning || pomo.isPaused);
+  setText(pause, pomo.isPaused ? 'Devam' : 'Duraklat');
+  stop.disabled = pomo.phase === 'idle';
+  mb.hidden = pomo.phase === 'idle';
+  if (!mb.hidden) setText(mb, `🍅 ${fmt(pomo.remaining(sim.now))}`);
+}
+
+// ---------- Odak ısı haritası ----------
+const WEEKS = 20;
+function renderHeatmap() {
+  const today = new Date(sim.now * 1000);
+  const mondayIndex = (today.getDay() + 6) % 7;
+  const weekEnd = new Date(today.getFullYear(), today.getMonth(), today.getDate() + (6 - mondayIndex));
+  const days = heatmapDays(focusLog.sessions, weekEnd, WEEKS);
+  const todayKey = dayKey(today);
+  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+
+  const cells = days.map((d) => {
+    const i = document.createElement('i');
+    if (d.date > todayStart) i.className = 'future';
+    else {
+      i.className = `l${d.level}${d.key === todayKey ? ' today' : ''}`;
+      i.title = `${d.key}: ${d.minutes} dk`;
+    }
+    return i;
+  });
+  $('#heatmap').replaceChildren(...cells);
+
+  const minutes = dailyMinutes(focusLog.sessions);
+  const weekStart = new Date(today.getFullYear(), today.getMonth(), today.getDate() - mondayIndex);
+  let week = 0;
+  for (let k = 0; k <= mondayIndex; k++) {
+    const d = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + k);
+    week += minutes.get(dayKey(d)) ?? 0;
+  }
+  setText($('#heat-summary'), `Bugün ${minutes.get(todayKey) ?? 0} dk · bu hafta ${week} dk · ${focusLog.sessions.length} oturum`);
+}
+
+$('#heat-demo').addEventListener('click', () => {
+  const now = new Date(sim.now * 1000);
+  const sessions = [];
+  for (let back = 1; back < WEEKS * 7; back++) {
+    if (Math.random() < 0.35) continue;
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - back, 9, 0, 0);
+    const count = 1 + Math.floor(Math.random() * 4);
+    for (let k = 0; k < count; k++) {
+      const start = day.getTime() / 1000 + k * 5400;
+      const focusedSeconds = (15 + Math.floor(Math.random() * 60)) * 60;
+      sessions.push({ start, end: start + focusedSeconds, focusedSeconds, completed: true });
+    }
+  }
+  focusLog = { sessions };
+  store.set(KEYS.focusLog, focusLog);
+  renderHeatmap();
+});
+$('#heat-clear').addEventListener('click', () => {
+  focusLog = { sessions: [] };
+  store.set(KEYS.focusLog, focusLog);
+  renderHeatmap();
+});
+
+// ---------- Hatırlatıcılar ----------
+let stretch = { state: machine.current, since: sim.now, reminded: false };
+let lastChatter = sim.now;
+const LONG_ACTIVITY_STATES = new Set(['reading', 'writing']);
+
+function onStateChange(prev, next) {
+  stateStartedReal = realClock;
+  canvas.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: anim.transitionMs, easing: 'ease-out' });
+  if (prev === 'sleeping') say('wake');
+  stretch = { state: next, since: sim.now, reminded: false };
+}
+
+function checkReminders(state) {
+  const r = behavior.reminders;
+  if (LONG_ACTIVITY_STATES.has(state) && !stretch.reminded && sim.now - stretch.since >= r.longActivityMinutes * 60) {
+    stretch.reminded = true;
+    say('longActivity');
+  }
+  if (state !== 'sleeping' && sim.now - lastChatter >= r.chatterMinutes * 60) {
+    lastChatter = sim.now;
+    say('personal');
+  }
+}
+
+// ---------- Ana döngü ----------
+const dbg = {
+  activity: $('#dbg-activity'), target: $('#dbg-target'), current: $('#dbg-current'), pending: $('#dbg-pending'),
+  idle: $('#idle-readout'), mbState: $('#mb-state'), mbClock: $('#mb-clock'),
+};
+
+let lastTs = performance.now();
+let lastHeatDay = dayKey(new Date(sim.now * 1000));
+function frame(ts) {
+  const dt = Math.min(0.25, (ts - lastTs) / 1000);
+  lastTs = ts;
+  realClock += dt;
+  sim.now += dt * sim.speed;
+
+  handleTimerEvents(pomo.tick(sim.now));
+  handleTimerEvents(stopwatch.tick(sim.now));
+
+  const activity = stateFor(currentInput());
+  const idleSeconds = Math.max(0, sim.now - sim.lastInput);
+  const input = { activity, idleSeconds, timer: timerSignal() };
+  const prev = machine.current;
+  const state = machine.update(input, sim.now);
+  if (state !== prev) onStateChange(prev, state);
+  checkReminders(state);
+
+  drawCharacter(state);
+
+  setText(dbg.activity, stateText(activity));
+  setText(dbg.target, stateText(machine.target(input)));
+  setText(dbg.current, stateText(state));
+  setText(dbg.pending, machine.pending
+    ? `${stateText(machine.pending.state)} (${Math.max(0, behavior.switchDelaySeconds - (sim.now - machine.pending.since)).toFixed(1)} sn)`
+    : '—');
+  const threshold = machine.sleepThreshold(activity);
+  const sleepIn = ACTIVITY_STATES.has(activity) && Number.isFinite(threshold)
+    ? ` · uyumaya ${fmt(Math.max(0, threshold - idleSeconds))}`
+    : ' · bu durumda uyumaz';
+  setText(dbg.idle, `${fmt(idleSeconds)}${sleepIn}`);
+  setText(dbg.mbState, stateText(state));
+  const clock = new Date(sim.now * 1000);
+  setText(dbg.mbClock, clock.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }));
+  renderTimer();
+
+  const k = dayKey(clock);
+  if (k !== lastHeatDay) { lastHeatDay = k; renderHeatmap(); }
+
+  requestAnimationFrame(frame);
+}
+
+// ---------- Başlat ----------
+const saved = store.get(KEYS.petPos, null);
+requestAnimationFrame(() => {
+  const r = desktop.getBoundingClientRect();
+  if (saved) placePet(saved.x, saved.y);
+  else placePet(r.width / 2 - pet.offsetWidth / 2, r.height / 2 - pet.offsetHeight / 2);
+});
+window.addEventListener('resize', () => placePet(pet.offsetLeft, pet.offsetTop));
+
+renderHeatmap();
+renderTimer();
+setTimeout(() => say(greetingEvent(new Date().getHours())), 600);
+requestAnimationFrame(frame);

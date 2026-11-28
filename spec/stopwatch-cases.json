@@ -1,0 +1,67 @@
+{
+  "_comment": "Kronometre senaryoları. t saniye. action: start | pause | stop | tick (start, duraklatılmışsa devam ettirir). expect alanlarının hepsi isteğe bağlı: elapsed, running, active, signal, events (olay tipleri sırayla), session.",
+  "config": { "breakReminderMinutes": 50, "autoStopPausedMinutes": 30 },
+  "scenarios": [
+    {
+      "name": "başlat, mola ver, devam et, bitir",
+      "steps": [
+        { "t": 0, "action": "start", "expect": { "elapsed": 0, "running": true, "active": true, "signal": "focus", "events": ["started"] } },
+        { "t": 600, "action": "tick", "expect": { "elapsed": 600, "events": [] } },
+        { "t": 600, "action": "pause", "expect": { "running": false, "active": true, "signal": "break", "events": ["paused"] } },
+        { "t": 900, "action": "tick", "expect": { "elapsed": 600, "events": [] } },
+        { "t": 900, "action": "start", "expect": { "running": true, "signal": "focus", "events": ["resumed"] } },
+        { "t": 1200, "action": "stop", "expect": { "elapsed": 0, "running": false, "active": false, "signal": "none", "events": ["stopped"], "session": { "start": 0, "end": 1200, "focusedSeconds": 900, "completed": true } } }
+      ]
+    },
+    {
+      "name": "her 50 dakikada bir mola önerir",
+      "steps": [
+        { "t": 0, "action": "start" },
+        { "t": 2999, "action": "tick", "expect": { "events": [] } },
+        { "t": 3000, "action": "tick", "expect": { "events": ["breakSuggested"] } },
+        { "t": 3001, "action": "tick", "expect": { "events": [] } },
+        { "t": 6000, "action": "tick", "expect": { "events": ["breakSuggested"] } }
+      ]
+    },
+    {
+      "name": "mola önerisi yalnızca çalışılan süreyi sayar",
+      "steps": [
+        { "t": 0, "action": "start" },
+        { "t": 2000, "action": "pause" },
+        { "t": 2500, "action": "start" },
+        { "t": 3499, "action": "tick", "expect": { "elapsed": 2999, "events": [] } },
+        { "t": 3500, "action": "tick", "expect": { "elapsed": 3000, "events": ["breakSuggested"] } }
+      ]
+    },
+    {
+      "name": "uzun aradan sonra tek öneri",
+      "steps": [
+        { "t": 0, "action": "start" },
+        { "t": 10000, "action": "tick", "expect": { "events": ["breakSuggested"] } },
+        { "t": 10001, "action": "tick", "expect": { "events": [] } }
+      ]
+    },
+    {
+      "name": "30 dakika duraklatılmış kalırsa kendiliğinden kapanır",
+      "steps": [
+        { "t": 0, "action": "start" },
+        { "t": 600, "action": "pause" },
+        { "t": 2399, "action": "tick", "expect": { "active": true, "events": [] } },
+        { "t": 2400, "action": "tick", "expect": { "active": false, "signal": "none", "events": ["autoStopped"], "session": { "start": 0, "end": 600, "focusedSeconds": 600, "completed": true } } }
+      ]
+    },
+    {
+      "name": "çalışmıyorken durdurmak bir şey yapmaz",
+      "steps": [
+        { "t": 0, "action": "stop", "expect": { "active": false, "events": [] } }
+      ]
+    },
+    {
+      "name": "çalışırken tekrar başlatmak bir şey yapmaz",
+      "steps": [
+        { "t": 0, "action": "start" },
+        { "t": 10, "action": "start", "expect": { "elapsed": 10, "events": [] } }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "_comment": "Durum makinesi senaryoları. t saniye cinsinden. Adımlarda idle varsayılan 0, timer varsayılan 'none' (kronometre ya da pomodoro sinyali: none | focus | break). initial varsayılan 'neutral'.",
+  "config": {
+    "switchDelaySeconds": 3,
+    "idleSleepSeconds": 300,
+    "idleSleepSecondsByState": { "reading": 900 },
+    "sleepExemptStates": ["watching", "listening"]
+  },
+  "scenarios": [
+    {
+      "name": "uygulama değişimi gecikmeli uygulanır",
+      "steps": [
+        { "t": 0, "activity": "writing", "expect": "neutral" },
+        { "t": 2, "activity": "writing", "expect": "neutral" },
+        { "t": 3, "activity": "writing", "expect": "writing" }
+      ]
+    },
+    {
+      "name": "kısa alt-tab titremesi yok sayılır",
+      "initial": "writing",
+      "steps": [
+        { "t": 0, "activity": "reading", "expect": "writing" },
+        { "t": 1, "activity": "writing", "expect": "writing" },
+        { "t": 2, "activity": "reading", "expect": "writing" },
+        { "t": 4, "activity": "reading", "expect": "writing" },
+        { "t": 5, "activity": "reading", "expect": "reading" }
+      ]
+    },
+    {
+      "name": "bekleyen hedef değişince sayaç sıfırlanır",
+      "steps": [
+        { "t": 0, "activity": "reading", "expect": "neutral" },
+        { "t": 2, "activity": "watching", "expect": "neutral" },
+        { "t": 4, "activity": "watching", "expect": "neutral" },
+        { "t": 5, "activity": "watching", "expect": "watching" }
+      ]
+    },
+    {
+      "name": "boşta kalınca uyur, hareketle anında uyanır",
+      "initial": "writing",
+      "steps": [
+        { "t": 0, "activity": "writing", "expect": "writing" },
+        { "t": 299, "activity": "writing", "idle": 299, "expect": "writing" },
+        { "t": 300, "activity": "writing", "idle": 300, "expect": "sleeping" },
+        { "t": 301, "activity": "writing", "idle": 0, "expect": "writing" }
+      ]
+    },
+    {
+      "name": "PDF okurken daha geç uyur",
+      "initial": "reading",
+      "steps": [
+        { "t": 600, "activity": "reading", "idle": 600, "expect": "reading" },
+        { "t": 899, "activity": "reading", "idle": 899, "expect": "reading" },
+        { "t": 900, "activity": "reading", "idle": 900, "expect": "sleeping" }
+      ]
+    },
+    {
+      "name": "video izlerken uyumaz",
+      "initial": "watching",
+      "steps": [
+        { "t": 1000, "activity": "watching", "idle": 1000, "expect": "watching" }
+      ]
+    },
+    {
+      "name": "uyanınca yeni aktiviteye anında geçer",
+      "initial": "sleeping",
+      "steps": [
+        { "t": 0, "activity": "reading", "idle": 0, "expect": "reading" }
+      ]
+    },
+    {
+      "name": "zamanlayıcı anında öncelik alır ve bırakınca anında döner",
+      "initial": "writing",
+      "steps": [
+        { "t": 0, "activity": "watching", "timer": "focus", "expect": "focus" },
+        { "t": 1, "activity": "writing", "idle": 3000, "timer": "focus", "expect": "focus" },
+        { "t": 2, "activity": "writing", "timer": "break", "expect": "break" },
+        { "t": 3, "activity": "writing", "timer": "none", "expect": "writing" }
+      ]
+    }
+  ]
+}
