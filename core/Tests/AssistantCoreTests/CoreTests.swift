@@ -230,4 +230,10 @@ final class MessagesTests: XCTestCase {
         let config = MessagesConfig(version: 1, events: ["t": ["{minutes} dk, {missing}"]])
         XCTAssertEqual(config.pick(event: "t", values: ["minutes": "52"]), "52 dk, {missing}")
     }
+
+    func testNotificationText() {
+        let config = MessagesConfig(version: 1, events: [:], notifications: ["x": .init(title: "Başlık", body: "{minutes} dk")])
+        XCTAssertEqual(config.notification(kind: "x", values: ["minutes": "5"]), .init(title: "Başlık", body: "5 dk"))
+        XCTAssertNil(config.notification(kind: "yok"))
+    }
 }

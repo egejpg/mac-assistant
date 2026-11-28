@@ -18,6 +18,7 @@
   },
   "reminders": {
     "longActivityMinutes": 90,
+    "longActivityStates": ["reading", "writing"],
     "chatterMinutes": 45
   }
 }

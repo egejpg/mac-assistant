@@ -10,7 +10,9 @@ public struct BehaviorConfig: Codable, Sendable, Equatable {
     public struct Reminders: Codable, Sendable, Equatable {
         /// Aynı işte (okuma/yazma) bu kadar dakika kesintisiz kalınca "longActivity" mesajı.
         public var longActivityMinutes: Double
-        /// Bu aralıkla "personal" mesajlarından biri söylenir.
+        /// Uzun aktivite hatırlatmasının geçerli olduğu durumlar (varsayılan: okuma, yazma).
+        public var longActivityStates: [ActivityState]?
+        /// Bu aralıkla "personal" mesajlarından biri söylenir. 0 → kapalı.
         public var chatterMinutes: Double
     }
 

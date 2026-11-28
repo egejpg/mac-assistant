@@ -1,13 +1,12 @@
-// Önizleme arayüzü. Davranış mantığı js/core/ altındadır (Swift paketindeki AssistantCore'un aynası);
-// bu dosya yalnızca Mac'te AppKit/SwiftUI'nin yapacağı işi (pencere, çizim, girdi) taklit eder.
-import { createMapper } from './core/mapper.js';
-import { ACTIVITY_STATES, StateMachine } from './core/stateMachine.js';
-import { PomodoroTimer } from './core/pomodoro.js';
-import { Stopwatch } from './core/stopwatch.js';
+// Önizleme arayüzü. Davranış mantığı js/core/ altındadır (Swift paketindeki AssistantCore'un aynası).
+// Bu dosya yalnızca Mac'te AppKit/SwiftUI'nin yapacağı işi taklit eder: girdiyi motora verir
+// (öndeki uygulama, boşta süresi, butonlar), motorun döndürdüğü olayları uygular ve karakteri çizer.
+import { AssistantEngine } from './core/engine.js';
+import { ACTIVITY_STATES } from './core/stateMachine.js';
 import { frameIndex } from './core/animation.js';
 import { TransitionPlayer } from './core/transition.js';
 import { dayKey, heatmapDays, dailyMinutes } from './core/focusLog.js';
-import { greetingEvent, pickMessage } from './core/messages.js';
+import { pickMessage, renderNotification } from './core/messages.js';
 
 const $ = (sel) => document.querySelector(sel);
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -45,17 +44,6 @@ const PHASE_LABELS = { idle: 'Hazır', focus: 'Odak', shortBreak: 'Kısa mola', 
 const stateIcon = (s) => anim.states[s]?.placeholder?.icon ?? '';
 const stateText = (s) => `${stateIcon(s)} ${STATE_LABELS[s] ?? s}`.trim();
 
-// ---------- Çekirdek ----------
-const stateFor = createMapper(mapping);
-const machine = new StateMachine(behavior);
-const pomo = new PomodoroTimer(behavior.pomodoro);
-const stopwatch = new Stopwatch(behavior.stopwatch);
-let timerMode = behavior.defaultTimerMode ?? 'stopwatch';
-const timerSignal = () => (timerMode === 'stopwatch' ? stopwatch.signal : pomo.signal);
-
-const sim = { now: Date.now() / 1000, speed: 1, lastInput: Date.now() / 1000 };
-const markInput = () => { sim.lastInput = sim.now; };
-
 // ---------- Kalıcı veri (Mac'te JSONFileStore) ----------
 const store = {
   get(key, fallback) {
@@ -64,6 +52,36 @@ const store = {
   set(key, value) { localStorage.setItem(key, JSON.stringify(value)); },
 };
 const KEYS = { notes: 'macAssistant.notes', focusLog: 'macAssistant.focusLog', petPos: 'macAssistant.petPos' };
+
+// ---------- Çekirdek: motor ----------
+// Simülasyon saati: mantık bununla yürür (hızlandırılabilir). Çizim gerçek zamanla.
+const sim = { now: Date.now() / 1000, speed: 1, lastInput: Date.now() / 1000 };
+const markInput = () => { sim.lastInput = sim.now; };
+
+const engine = new AssistantEngine({
+  mapping, behavior, now: sim.now,
+  focusLog: store.get(KEYS.focusLog, { sessions: [] }),
+});
+const { machine, stopwatch, pomodoro: pomo } = engine;
+
+/** Motorun döndürdüğü olayları uygula (Mac'te: balon, UNUserNotification, JSONFileStore). */
+function applyEvents(events) {
+  for (const ev of events) {
+    switch (ev.type) {
+      case 'say': say(ev.event, ev.values); break;
+      case 'notify': {
+        const n = renderNotification(messages, ev.kind, ev.values);
+        if (n) notify(n.title, n.body);
+        break;
+      }
+      case 'sessionRecorded':
+        store.set(KEYS.focusLog, engine.focusLog);
+        renderHeatmap();
+        break;
+      // stateChanged: görsel geçişi TransitionPlayer yönetir
+    }
+  }
+}
 
 // ---------- Simülasyon kontrolleri ----------
 const appChoices = [
@@ -366,71 +384,18 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ---------- Zamanlayıcı: kronometre (varsayılan) ve pomodoro ----------
-let focusLog = store.get(KEYS.focusLog, { sessions: [] });
-const recordSession = (s) => {
-  if (s.focusedSeconds <= 0) return;
-  focusLog.sessions.push(s);
-  store.set(KEYS.focusLog, focusLog);
-  renderHeatmap();
-};
-const minutesOf = (sec) => Math.floor(sec / 60);
-
-function handleTimerEvents(events) {
-  for (const ev of events) {
-    switch (ev.type) {
-      // kronometre
-      case 'started': say('stopwatchStart'); break;
-      case 'stopped':
-        recordSession(ev.session);
-        notify('Oturum kaydedildi', `${minutesOf(ev.session.focusedSeconds)} dakika çalıştın.`);
-        say('stopwatchStop', { minutes: minutesOf(ev.session.focusedSeconds) });
-        break;
-      case 'autoStopped':
-        recordSession(ev.session);
-        say('autoStopped');
-        break;
-      case 'breakSuggested': {
-        const minutes = minutesOf(stopwatch.elapsed(sim.now));
-        notify('Mola zamanı', `${minutes} dakikadır çalışıyorsun.`);
-        say('breakSuggested', { minutes });
-        break;
-      }
-      // pomodoro
-      case 'focusStarted': say('focusStart'); break;
-      case 'focusCompleted':
-        recordSession(ev.session);
-        notify('Odak tamamlandı', 'Mola zamanı. Biraz kalk, esne.');
-        say('focusEnd');
-        break;
-      case 'focusAbandoned': recordSession(ev.session); break;
-      case 'breakCompleted':
-        notify('Mola bitti', 'Yeni bir odak oturumuna hazır mısın?');
-        say('breakEnd');
-        break;
-    }
-  }
-}
-
-const timerBusy = () => stopwatch.isActive || pomo.phase !== 'idle';
 const modeButtons = document.querySelectorAll('#timer-mode button');
 for (const b of modeButtons) {
-  b.addEventListener('click', () => { if (!timerBusy()) timerMode = b.dataset.mode; });
+  b.addEventListener('click', () => engine.setTimerMode(b.dataset.mode));
 }
 
 // Zamanlayıcıya tıklamak da klavye/fare girdisidir (Mac'te menü çubuğuna tıklamak boşta sayacını sıfırlar).
-$('#timer-start').addEventListener('click', () => {
-  markInput();
-  handleTimerEvents(timerMode === 'stopwatch' ? stopwatch.start(sim.now) : pomo.start(sim.now));
-});
+const timerCommand = (command) => { markInput(); applyEvents(engine.timer(command, sim.now)); };
+$('#timer-start').addEventListener('click', () => timerCommand('start'));
 $('#timer-pause').addEventListener('click', () => {
-  markInput();
-  if (timerMode === 'stopwatch') handleTimerEvents(stopwatch.pause(sim.now));
-  else handleTimerEvents(pomo.isPaused ? pomo.resume(sim.now) : pomo.pause(sim.now));
+  timerCommand(engine.timerMode === 'pomodoro' && pomo.isPaused ? 'resume' : 'pause');
 });
-$('#timer-stop').addEventListener('click', () => {
-  markInput();
-  handleTimerEvents(timerMode === 'stopwatch' ? stopwatch.stop(sim.now) : pomo.stop(sim.now));
-});
+$('#timer-stop').addEventListener('click', () => timerCommand('stop'));
 
 const fmt = (sec) => {
   const s = Math.ceil(sec);
@@ -443,15 +408,16 @@ const fmtLong = (sec) => {
 };
 
 function renderTimer() {
-  const busy = timerBusy();
+  const busy = engine.timerBusy;
+  const mode = engine.timerMode;
   modeButtons.forEach((b) => {
-    b.classList.toggle('active', b.dataset.mode === timerMode);
-    b.disabled = busy && b.dataset.mode !== timerMode;
+    b.classList.toggle('active', b.dataset.mode === mode);
+    b.disabled = busy && b.dataset.mode !== mode;
   });
   const start = $('#timer-start'), pause = $('#timer-pause'), stop = $('#timer-stop');
   const mb = $('#mb-pomo');
 
-  if (timerMode === 'stopwatch') {
+  if (mode === 'stopwatch') {
     const sw = behavior.stopwatch;
     setText($('#timer-phase'), stopwatch.isRunning ? 'Çalışıyor' : stopwatch.isActive ? 'Molada' : 'Hazır');
     setText($('#timer-time'), fmtLong(stopwatch.elapsed(sim.now)));
@@ -486,7 +452,8 @@ function renderHeatmap() {
   const today = new Date(sim.now * 1000);
   const mondayIndex = (today.getDay() + 6) % 7;
   const weekEnd = new Date(today.getFullYear(), today.getMonth(), today.getDate() + (6 - mondayIndex));
-  const days = heatmapDays(focusLog.sessions, weekEnd, WEEKS);
+  const sessions = engine.focusLog.sessions;
+  const days = heatmapDays(sessions, weekEnd, WEEKS);
   const todayKey = dayKey(today);
   const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
 
@@ -501,14 +468,14 @@ function renderHeatmap() {
   });
   $('#heatmap').replaceChildren(...cells);
 
-  const minutes = dailyMinutes(focusLog.sessions);
+  const minutes = dailyMinutes(sessions);
   const weekStart = new Date(today.getFullYear(), today.getMonth(), today.getDate() - mondayIndex);
   let week = 0;
   for (let k = 0; k <= mondayIndex; k++) {
     const d = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + k);
     week += minutes.get(dayKey(d)) ?? 0;
   }
-  setText($('#heat-summary'), `Bugün ${minutes.get(todayKey) ?? 0} dk · bu hafta ${week} dk · ${focusLog.sessions.length} oturum`);
+  setText($('#heat-summary'), `Bugün ${minutes.get(todayKey) ?? 0} dk · bu hafta ${week} dk · ${sessions.length} oturum`);
 }
 
 $('#heat-demo').addEventListener('click', () => {
@@ -524,41 +491,18 @@ $('#heat-demo').addEventListener('click', () => {
       sessions.push({ start, end: start + focusedSeconds, focusedSeconds, completed: true });
     }
   }
-  focusLog = { sessions };
-  store.set(KEYS.focusLog, focusLog);
+  engine.focusLog = { sessions };
+  store.set(KEYS.focusLog, engine.focusLog);
   renderHeatmap();
 });
 $('#heat-clear').addEventListener('click', () => {
-  focusLog = { sessions: [] };
-  store.set(KEYS.focusLog, focusLog);
+  engine.focusLog = { sessions: [] };
+  store.set(KEYS.focusLog, engine.focusLog);
   renderHeatmap();
 });
 
-// ---------- Hatırlatıcılar ----------
-let stretch = { state: machine.current, since: sim.now, reminded: false };
-let lastChatter = sim.now;
-const LONG_ACTIVITY_STATES = new Set(['reading', 'writing']);
-
-// Mantıksal durum (durum makinesi) → ekrandaki poz. Animasyon gerçek zamanla oynar (simülasyon hızından bağımsız).
-const player = new TransitionPlayer(anim.transition, machine.current, 0);
-
-/** Mantıksal durum değişti: mesajlar ve hatırlatıcılar. Görsel geçiş TransitionPlayer'da. */
-function onStateChange(prev, next) {
-  if (prev === 'sleeping') say('wake');
-  stretch = { state: next, since: sim.now, reminded: false };
-}
-
-function checkReminders(state) {
-  const r = behavior.reminders;
-  if (LONG_ACTIVITY_STATES.has(state) && !stretch.reminded && sim.now - stretch.since >= r.longActivityMinutes * 60) {
-    stretch.reminded = true;
-    say('longActivity');
-  }
-  if (state !== 'sleeping' && sim.now - lastChatter >= r.chatterMinutes * 60) {
-    lastChatter = sim.now;
-    say('personal');
-  }
-}
+// Mantıksal durum (motor) → ekrandaki poz. Animasyon gerçek zamanla oynar (simülasyon hızından bağımsız).
+const player = new TransitionPlayer(anim.transition, engine.state, 0);
 
 // ---------- Ana döngü ----------
 const dbg = {
@@ -574,16 +518,11 @@ function frame(ts) {
   realClock += dt;
   sim.now += dt * sim.speed;
 
-  handleTimerEvents(pomo.tick(sim.now));
-  handleTimerEvents(stopwatch.tick(sim.now));
-
-  const activity = stateFor(currentInput());
   const idleSeconds = Math.max(0, sim.now - sim.lastInput);
-  const input = { activity, idleSeconds, timer: timerSignal() };
-  const prev = machine.current;
-  const state = machine.update(input, sim.now);
-  if (state !== prev) onStateChange(prev, state);
-  checkReminders(state);
+  applyEvents(engine.tick(currentInput(), idleSeconds, sim.now));
+  const state = engine.state;
+  const activity = engine.activity;
+  const input = { activity, idleSeconds, timer: engine.timerSignal };
 
   const view = player.update(state, realClock);
   // Aynı duruş grubunda bulut yok: kısa solma efekti.
@@ -626,5 +565,5 @@ window.addEventListener('resize', () => placePet(pet.offsetLeft, pet.offsetTop))
 
 renderHeatmap();
 renderTimer();
-setTimeout(() => say(greetingEvent(new Date().getHours())), 600);
+setTimeout(() => applyEvents(engine.greet(new Date().getHours())), 600);
 requestAnimationFrame(frame);

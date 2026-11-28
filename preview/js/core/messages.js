@@ -14,6 +14,16 @@ export function fillTemplate(text, values = {}) {
 }
 
 /**
+ * Bildirim metni: config.notifications[kind] → yer tutucuları doldurulmuş {title, body}.
+ * @returns {{title: string, body: string} | null}
+ */
+export function renderNotification(config, kind, values = {}) {
+  const n = config.notifications?.[kind];
+  if (!n) return null;
+  return { title: fillTemplate(n.title, values), body: fillTemplate(n.body, values) };
+}
+
+/**
  * @param {{events: Record<string, string[]>}} config
  * @param {string} event
  * @param {Record<string, string|number>} values yer tutucu değerleri

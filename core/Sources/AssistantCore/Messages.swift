@@ -4,8 +4,27 @@ import Foundation
 
 /// config/messages.json
 public struct MessagesConfig: Codable, Sendable, Equatable {
+    public struct NotificationText: Codable, Sendable, Equatable {
+        public var title: String
+        public var body: String
+    }
+
     public var version: Int
     public var events: [String: [String]]
+    /// Sistem bildirimleri: tür → başlık/metin (yer tutucular {anahtar}).
+    public var notifications: [String: NotificationText]?
+
+    public init(version: Int, events: [String: [String]], notifications: [String: NotificationText]? = nil) {
+        self.version = version
+        self.events = events
+        self.notifications = notifications
+    }
+
+    /// Bildirim metni, yer tutucuları doldurulmuş olarak.
+    public func notification(kind: String, values: [String: String] = [:]) -> NotificationText? {
+        guard let n = notifications?[kind] else { return nil }
+        return NotificationText(title: Self.fill(n.title, values: values), body: Self.fill(n.body, values: values))
+    }
 
     /// Olaydan rastgele bir cümle seçer ve {anahtar} yer tutucularını doldurur.
     public func pick<R: RandomNumberGenerator>(event: String, values: [String: String] = [:], using rng: inout R) -> String? {

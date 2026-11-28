@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "_comment": "Konuşma balonu metinleri. Her olaydan rastgele biri seçilir. {minutes} gibi yer tutucular uygulama tarafından doldurulur. 'personal': karakterin ara sıra kendiliğinden söylediği, o kişiye özel cümleler; buraya kişiye özel şeyler yaz.",
+  "_comment": "Konuşma balonu metinleri. Her olaydan rastgele biri seçilir. {minutes} gibi yer tutucular uygulama tarafından doldurulur. 'personal': karakterin ara sıra kendiliğinden söylediği, o kişiye özel cümleler; buraya kişiye özel şeyler yaz. 'notifications': sistem bildirimlerinin başlık ve metni.",
   "events": {
     "morning":         ["Günaydın! ☀️", "Günaydın, bugün de harika geçecek.", "Kahve hazır mı? ☕"],
     "afternoon":       ["İyi öğleden sonralar!", "Öğle yemeğini yedin mi?"],
@@ -19,5 +19,11 @@
     "wake":            ["Ah, geldin! 👋", "Tekrar hoş geldin."],
     "longActivity":    ["Uzun süredir aynı yerdesin, biraz su iç? 💧", "Gözlerini dinlendirmeyi unutma."],
     "personal":        ["Seninle gurur duyuyorum.", "Bir gün harika bir eczacı olacaksın 💊", "Farmakoloji seni korkutmasın, sen ondan güçlüsün.", "Su içtin mi? Hidrasyon önemli, müstakbel eczacı 💧"]
+  },
+  "notifications": {
+    "sessionSaved":    { "title": "Oturum kaydedildi", "body": "{minutes} dakika çalıştın." },
+    "breakSuggested":  { "title": "Mola zamanı", "body": "{minutes} dakikadır çalışıyorsun." },
+    "focusCompleted":  { "title": "Odak tamamlandı", "body": "Mola zamanı. Biraz kalk, esne." },
+    "breakCompleted":  { "title": "Mola bitti", "body": "Yeni bir odak oturumuna hazır mısın?" }
   }
 }
